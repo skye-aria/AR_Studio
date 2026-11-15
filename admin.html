@@ -43,6 +43,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div class="msg" id="dim" style="margin:0"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
   <div class="row" id="acrow" style="display:none"><label>客戶切換動作</label><input type="checkbox" id="ac"><span class="msg" style="margin:0">勾選後,客戶頁可自行選擇動作</span></div>
+  <div class="row" style="flex-wrap:wrap"><label>iPhone AR 檔</label><button id="usbtn" style="padding:6px 12px">上載 .usdz</button><button id="usdel" style="padding:6px 12px;display:none">移除</button><input type="file" id="usfile" accept=".usdz" hidden><span class="msg" id="usmsg" style="margin:0"></span></div>
  </div>
  <div class="card"><b>特效圖片</b> <span class="msg">PNG / GIF / WebP</span>
   <div style="margin-top:6px"><button id="fxup">上載圖片</button><input type="file" id="fxfile" accept="image/*" hidden></div>
@@ -79,7 +80,7 @@ const $=id=>document.getElementById(id);
 const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${B}/${k}`;
 const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
-const DEF={s:100,r:0,e:10,h:10,a:0,b:0,p:0,ah:0,am:'',ac:0};
+const DEF={s:100,r:0,e:10,h:10,a:0,b:0,p:0,ah:0,am:'',ac:0,us:0};
 const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={};
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const mv=$('mv');
@@ -112,6 +113,30 @@ function populateAnim(){
 $('am').onchange=()=>{st.am=$('am').value;applyAnim()};
 $('ac').onchange=()=>{st.ac=$('ac').checked?1:0};
 mv.addEventListener('load',populateAnim);
+function usUI(){
+  $('usmsg').textContent=st.us?'已上載,iPhone 會用這個檔案':(cur?'選填:iPhone 看不到顏色時用':'請先儲存模型,才能上載');
+  $('usdel').style.display=st.us?'inline-block':'none';
+}
+async function saveJson(){
+  const {error}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
+  if(error)throw error;
+}
+$('usbtn').onclick=()=>{if(!cur){$('usmsg').textContent='請先按「儲存並生成 QR」,儲存模型後再上載';return}$('usfile').click()};
+$('usfile').onchange=async()=>{
+  const f=$('usfile').files[0];$('usfile').value='';if(!f)return;
+  if(!/\.usdz$/i.test(f.name)){$('usmsg').textContent='請選擇 .usdz 檔案';return}
+  if(f.size>30*1048576){$('usmsg').textContent='檔案太大(上限 30 MB)';return}
+  $('usmsg').textContent='上載中…';
+  try{
+    const {error}=await sb.storage.from(B).upload(cur+'.usdz',f,{upsert:true,cacheControl:'0',contentType:'model/vnd.usdz+zip'});
+    if(error)throw error;
+    st.us=1;await saveJson();usUI();
+  }catch(e){$('usmsg').textContent='上載失敗:'+(e.message||e)}
+};
+$('usdel').onclick=async()=>{
+  if(!cur||!confirm('移除 iPhone 專用檔?'))return;
+  try{await sb.storage.from(B).remove([cur+'.usdz']);st.us=0;await saveJson();usUI()}catch(e){$('usmsg').textContent='移除失敗:'+(e.message||e)}
+};
 async function showDim(){
   if(!mv.src)return;
   try{
@@ -126,7 +151,7 @@ async function showDim(){
 mv.addEventListener('load',()=>setTimeout(showDim,300));
 $('a').onchange=()=>{st.a=$('a').checked?1:0;sync()};
 $('p').onchange=()=>{st.p=$('p').checked?1:0;sync()};
-function setUI(){$('ac').checked=!!st.ac;$('ah').value=st.ah||'';['s','r','e','h'].forEach(k=>$(k).value=st[k]);$('a').checked=!!st.a;$('p').checked=!!st.p}
+function setUI(){usUI();$('ac').checked=!!st.ac;$('ah').value=st.ah||'';['s','r','e','h'].forEach(k=>$(k).value=st[k]);$('a').checked=!!st.a;$('p').checked=!!st.p}
 function sync(){
   $('so').textContent=st.s+'%';$('ro').textContent=st.r+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);
   [...$('bgs').children].forEach((b,i)=>b.classList.toggle('on',i===st.b));
@@ -174,7 +199,7 @@ $('save').onclick=async()=>{
     }
     const {error:e2}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
     if(e2)throw e2;
-    gm.textContent='已儲存!用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
+    usUI();gm.textContent='已儲存!用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
   }catch(e){gm.className='msg err';gm.textContent='失敗:'+(e.message||e)}
   $('save').disabled=false;
 };
@@ -264,7 +289,7 @@ async function edit(key){
 }
 async function del(key){
   if(!confirm('確定刪除?已印出的 QR 會失效。'))return;
-  await sb.storage.from(B).remove([key,key+'.json']);
+  await sb.storage.from(B).remove([key,key+'.json',key+'.usdz']);
   if(cur===key)newModel();
   loadList();
 }

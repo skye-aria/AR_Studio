@@ -51,7 +51,7 @@ function apply(){
 (async()=>{
   if(!key){$('msg').textContent='連結無效';return}
   try{const r=await fetch(pub(key+'.json')+'?t='+Date.now());if(r.ok)st={...st,...await r.json()}}catch(e){}
-  apply();FX.init(mv,$('lb'),$('lf'),{getScale:()=>st.s/100});FX.set(st.sp||[],s=>pub('fx/'+s.f));mv.src=pub(key);
+  apply();FX.init(mv,$('lb'),$('lf'),{getScale:()=>st.s/100});if(st.us)mv.setAttribute('ios-src',pub(key+'.usdz'));FX.set(st.sp||[],s=>pub('fx/'+s.f));mv.src=pub(key);
 })();
 function animInit(){
   const L=mv.availableAnimations||[],sel=$('asel');
