@@ -1,0 +1,25 @@
+# 備選方案：放進 GitHub repo 的 .github/workflows/keepalive.yml
+# 先在 repo Settings > Secrets and variables > Actions 加兩個 Secrets：
+#   SUPABASE_URL               例如 https://<你的專案>.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY   config.js 裡 sb_publishable_ 開頭的值
+# 注意：公開 repo 長時間沒有活動，GitHub 可能停用排程；建議優先用 cron-job.org。
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query keepalive table
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          curl -fsS \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "$SUPABASE_URL/rest/v1/keepalive?select=id&limit=1"
+          echo
