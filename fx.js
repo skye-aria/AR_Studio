@@ -80,6 +80,8 @@ const FX=window.FX={
     requestAnimationFrame(loop);
   },
   r0(){return C&&C.r0},
+  // 客戶頁以縮放後尺寸算出的 framing 半徑覆寫擷取到的 r0(擷取時機可能在 scale 未定時)
+  setR0(r){if(C&&r>0)C.r0=r},
   // 拍照模式模型畫布平移時,特效圖片投影同步偏移(px),保持與模型相對位置;預覽/管理頁為 0
   setOffset(x,y){if(C){C.ox=x||0;C.oy=y||0}},
   set(list,url){

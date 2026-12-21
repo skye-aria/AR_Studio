@@ -28,7 +28,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
  <div class="card mvcard">
   <div id="drop">點擊選擇 .glb 檔案(約 15 MB 內)</div>
   <input type="file" id="file" accept=".glb" hidden>
-  <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
+  <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" min-camera-orbit="-Infinity 0deg 8%" max-camera-orbit="Infinity 180deg 6000%"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
   <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放</div>
   <div class="msg" id="fname"></div>
   <div id="chk"></div>
@@ -254,7 +254,7 @@ async function showDim(){
   if(!mv.src)return;
   try{
     mv.setAttribute('scale','1 1 1');await mv.updateComplete;
-    const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;sync();
+    const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;sync();resetCam();
     const h=d.y*100,w=Math.max(d.x,d.z)*100,fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
     let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w);
     if(h<3||h>300)t+='。這個尺寸在 AR 裡會太小或太大,建議填寫上面的「AR 高度」';
