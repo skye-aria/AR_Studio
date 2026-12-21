@@ -99,6 +99,75 @@ const FX=window.FX={
   setR0(r){if(C&&r>0)C.r0=r},
   // 模型畫布平移時(預覽/拍照/管理頁自訂移動),特效圖片投影同步偏移(px),保持與模型相對位置
   setOffset(x,y){if(C){C.ox=x||0;C.oy=y||0}},
+  // 原色顯示(VTuber 風格,近似 unlit/albedo):model-viewer 3.5 無法即時切換
+  // KHR_materials_unlit,故用材質 API 近似:
+  // - 有 baseColor 貼圖且有 emissive 貼圖槽:把同一張貼圖設為 emissive 貼圖、
+  //   emissiveFactor = 原 baseColorFactor,baseColor RGB 歸零(保留 alpha),
+  //   顏色不再受燈光/陰影影響,接近貼圖原色。
+  // - 無 emissive 槽或無貼圖(純色/頂點色):金屬度 0、粗糙度 1、提高環境光
+  //   壓平光影(頂點色不可歸零 baseColor,否則顏色會消失)。
+  // 關閉時還原所有原始材質值。回傳統計供介面/測試用。
+  applyUnlit(mv,on){
+    const stats={total:0,emissive:0,flat:0};
+    if(!mv)return stats;
+    if(!FX._ulOrig)FX._ulOrig=new WeakMap();
+    if(!FX._ulMv)FX._ulMv=new WeakMap();
+    if(!FX._ulMv.has(mv))FX._ulMv.set(mv,{
+      env:(mv.environmentIntensity!=null?mv.environmentIntensity:1),
+      tone:(mv.toneMapping||'auto')
+    });
+    const mvOrig=FX._ulMv.get(mv);
+    const mats=(mv.model&&mv.model.materials)||[];
+    mats.forEach(m=>{
+      if(!m||!m.pbrMetallicRoughness)return;
+      stats.total++;
+      if(!FX._ulOrig.has(m)){
+        const pbr=m.pbrMetallicRoughness;
+        FX._ulOrig.set(m,{
+          base:[...(pbr.baseColorFactor||[1,1,1,1])],
+          metallic:pbr.metallicFactor,roughness:pbr.roughnessFactor,
+          emissive:[...(m.emissiveFactor||[0,0,0])],
+          emissiveTex:(m.emissiveTexture&&m.emissiveTexture.texture)||null
+        });
+      }
+      const o=FX._ulOrig.get(m),pbr=m.pbrMetallicRoughness;
+      try{
+        if(on){
+          pbr.setMetallicFactor(0);pbr.setRoughnessFactor(1);
+          const baseTex=pbr.baseColorTexture&&pbr.baseColorTexture.texture;
+          if(baseTex&&m.emissiveTexture&&m.emissiveTexture.setTexture){
+            m.emissiveTexture.setTexture(baseTex);
+            if(m.setEmissiveFactor)m.setEmissiveFactor([o.base[0],o.base[1],o.base[2]]);
+            pbr.setBaseColorFactor([0,0,0,o.base[3]==null?1:o.base[3]]);
+            stats.emissive++;
+          }else{
+            // 無貼圖槽/純色/頂點色:保留 baseColor,只壓平光影
+            if(m.setEmissiveFactor)m.setEmissiveFactor([0,0,0]);
+            pbr.setBaseColorFactor([...o.base]);
+            stats.flat++;
+          }
+        }else{
+          pbr.setBaseColorFactor([...o.base]);
+          pbr.setMetallicFactor(o.metallic);pbr.setRoughnessFactor(o.roughness);
+          if(m.setEmissiveFactor)m.setEmissiveFactor([...o.emissive]);
+          if(m.emissiveTexture&&m.emissiveTexture.setTexture)m.emissiveTexture.setTexture(o.emissiveTex);
+        }
+      }catch(e){stats.flat++}
+    });
+    try{
+      if(on){
+        // 有 emissive 原色材質時環境光降至近乎無;全靠壓平時提高環境光減弱方向光陰影對比
+        mv.environmentIntensity=stats.emissive>0?0.15:1.6;
+        mv.toneMapping='none';
+        if(mv.setAttribute)mv.setAttribute('tone-mapping','none');
+      }else{
+        mv.environmentIntensity=mvOrig.env;
+        mv.toneMapping=mvOrig.tone;
+        if(mv.setAttribute)mv.setAttribute('tone-mapping',mvOrig.tone);
+      }
+    }catch(e){}
+    return stats;
+  },
   set(list,url){
     C.list=list||[];C.url=url;C.back.innerHTML='';C.front.innerHTML='';C.els={};
     if(C.handle)C.front.appendChild(C.handle);

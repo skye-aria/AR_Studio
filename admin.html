@@ -52,6 +52,8 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div class="row"><label>亮度</label><input type="range" id="e" min="2" max="30"><output id="eo"></output></div>
   <div class="row"><label>陰影</label><input type="range" id="h" min="0" max="20"><output id="ho"></output></div>
   <div class="row"><label>背景</label><div id="bgs" class="row" style="margin:0"></div></div>
+  <div class="row"><label>原色顯示</label><input type="checkbox" id="ul"><span class="msg" style="margin:0">VTuber 風格:顏色接近貼圖原色,不受光影洗淡</span></div>
+  <div class="msg" style="margin:0">適合綽貓喵這類角色模型;產品模型想保留真實光影就不要開。預覽與鏡頭拍照會跟隨;系統 AR 地面擺放(WebXR／Scene Viewer／Quick Look)可能不完全跟隨,顏色或有分別。舊模型預設關閉,不受影響。</div>
   <div class="row"><label>自動旋轉</label><input type="checkbox" id="a"></div>
   <div class="row"><label>AR 固定尺寸</label><input type="checkbox" id="p"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
@@ -100,7 +102,7 @@ const $=id=>document.getElementById(id);
 const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${B}/${k}`;
 const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
-const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100};
+const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100,ul:0};
 const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={},modelH=0,frameR=0,prevScale=0,rawDims=null;
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const mv=$('mv');
@@ -216,7 +218,7 @@ function populateAnim(){
 }
 $('am').onchange=()=>{st.am=$('am').value;applyAnim()};
 $('ac').onchange=()=>{st.ac=$('ac').checked?1:0};
-mv.addEventListener('load',populateAnim);
+mv.addEventListener('load',()=>{populateAnim();if(window.FX&&FX.applyUnlit)FX.applyUnlit(mv,!!st.ul)});
 function usUI(){
   $('usmsg').textContent=st.us?'已上載,iPhone 會用這個檔案':(cur?'選填:iPhone 看不到顏色時用':'請先儲存模型,才能上載');
   $('usdel').style.display=st.us?'inline-block':'none';
@@ -366,8 +368,9 @@ function updateDim(){
 }
 mv.addEventListener('load',()=>setTimeout(showDim,300));
 $('a').onchange=()=>{st.a=$('a').checked?1:0;sync()};
+$('ul').onchange=()=>{st.ul=$('ul').checked?1:0;sync()};
 $('p').onchange=()=>{st.p=$('p').checked?1:0;sync()};
-function setUI(){usUI();st.pv=Math.round(clampP(st.pv));$('pv').value=pToSlider(st.pv);$('pvo').textContent=st.pv+'%';$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p}
+function setUI(){usUI();st.pv=Math.round(clampP(st.pv));$('pv').value=pToSlider(st.pv);$('pvo').textContent=st.pv+'%';$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p;$('ul').checked=!!st.ul}
 function sync(){
   $('so').textContent=st.s+'%';
   // 填了目標高度,大小% 不生效:停用滑桿,避免兩者打架
@@ -387,6 +390,7 @@ function sync(){
   if(sc>0)prevScale=sc;
   updateDim();
   mv.setAttribute('exposure',st.e/10);mv.setAttribute('shadow-intensity',st.h/10);
+  if(window.FX&&FX.applyUnlit)FX.applyUnlit(mv,!!st.ul);
   $('stage').style.backgroundColor=BGS[st.b];
   st.a?mv.setAttribute('auto-rotate',''):mv.removeAttribute('auto-rotate');
 }

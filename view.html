@@ -54,7 +54,7 @@ function positionGesture(){
   $('gesture').style.bottom=`calc(${szB+sz.offsetHeight+10}px + env(safe-area-inset-bottom))`;
 }
 addEventListener('resize',positionGesture);addEventListener('orientationchange',()=>setTimeout(positionGesture,100));requestAnimationFrame(positionGesture);
-let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,wx:'none',wxd:100,wxs:100},stream=null,modelH=0,homeTarget=null,frameR=0,curScale=0,scaleOverride=0;
+let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,wx:'none',wxd:100,wxs:100,ul:0},stream=null,modelH=0,homeTarget=null,frameR=0,curScale=0,scaleOverride=0;
 // 大小滑桿:數值 P% = 模型約佔畫面高度的百分比(5% 好細、85% 填滿大半、200% 超出畫面)。
 // 鏡頭距離 = frameR*85/P。滑桿用對數刻度(0..1000 -> 2%..200%),細尺寸時可慢慢微調。
 // 預覽預設 = 管理頁設定的 pv(舊模型無 pv 時 85%),拍照模式預設 30%(方便構圖),
@@ -141,6 +141,7 @@ function apply(){
   const sc=effScale();curScale=sc;
   mv.setAttribute('scale',`${sc} ${sc} ${sc}`);mv.setAttribute('orientation',`${st.rl||0}deg ${st.r||0}deg ${st.yw||0}deg`);
   mv.setAttribute('exposure',st.e/10);mv.setAttribute('shadow-intensity',st.h/10);
+  if(window.FX&&FX.applyUnlit)FX.applyUnlit(mv,!!st.ul);
   mv.setAttribute('ar-scale',st.p?'fixed':'auto');
   document.body.style.backgroundColor=BGS[st.b];
   st.a&&!stream?mv.setAttribute('auto-rotate',''):mv.removeAttribute('auto-rotate');
@@ -162,7 +163,7 @@ function animInit(){
     sel.onchange=()=>{if(sel.value){mv.animationName=sel.value;mv.play()}else{mv.pause();mv.currentTime=0}};
   }
 }
-mv.addEventListener('load',async()=>{animInit();
+mv.addEventListener('load',async()=>{animInit();if(window.FX&&FX.applyUnlit)FX.applyUnlit(mv,!!st.ul);
   try{
     // 不要在載入後切 scale=1 再切回:framing/max 半徑會跟實際尺寸脫節(模型縮不細、AR 尺寸錯)。
     // 以目前 scale 反推原始高度,再驗證縮放後高度,偏差大就修正一次。
