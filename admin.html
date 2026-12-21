@@ -6,7 +6,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:14p
 main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:16px;padding:16px;max-width:1100px;margin:0 auto}
 @media(max-width:800px){main{grid-template-columns:1fr}main>section{display:contents!important}.mvcard{position:sticky;top:0;z-index:20}.mvcard model-viewer{height:38vh;min-height:220px}.listcard{order:10}}
 #stage{position:relative;border-radius:10px;overflow:hidden;isolation:isolate}
-#stage model-viewer{position:relative;z-index:2}#lb{z-index:1}#lf{z-index:3}
+#stage model-viewer{position:relative;z-index:2}#lb{z-index:1}#lf{z-index:3}#wb{z-index:1}#wf{z-index:4}
 model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:transparent}
 #drop{border:2px dashed var(--bd);border-radius:12px;padding:34px 16px;text-align:center;color:var(--mut);cursor:pointer}
 .row{display:flex;align-items:center;gap:10px;margin:8px 0}.row label{width:90px;flex:none;color:var(--mut);font-size:13px}
@@ -18,6 +18,9 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 .item button{padding:5px 10px;font-size:13px}
 .thumb{width:56px;height:56px;object-fit:contain;border:2px solid var(--bd);border-radius:8px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/12px 12px;flex:none;cursor:pointer}.thumb.on{border-color:var(--ac)}
 .fxrow{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0}
+#chk{margin-top:10px;font-size:13px;line-height:1.7;display:none}
+#chk .warn{color:#e8a13a}#chk .bad{color:#e5534b}#chk .ok{color:#3fb68b}
+.rot90{padding:4px 8px;font-size:12px;flex:none}
 </style></head><body>
 <header><div>AR Studio 管理</div><button id="out">登出</button></header>
 <main>
@@ -25,25 +28,36 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
  <div class="card mvcard">
   <div id="drop">點擊選擇 .glb 檔案(約 15 MB 內)</div>
   <input type="file" id="file" accept=".glb" hidden>
-  <div id="stage"><div class="lay" id="lb"></div><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none"></model-viewer><div class="lay" id="lf"></div></div>
+  <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
   <div class="msg" id="fname"></div>
+  <div id="chk"></div>
  </div>
  <div class="card listcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>已上載的模型</b><button class="pri" id="nw" style="padding:6px 12px">＋ 上載新模型</button></div><div class="msg" id="tot"></div><div id="list" class="msg">載入中…</div></div>
 </section>
 <section style="display:grid;gap:16px;align-content:start">
  <div class="card"><b>編輯</b>
   <div class="row"><label>大小</label><input type="range" id="s" min="10" max="300"><output id="so"></output></div>
-  <div class="row"><label>旋轉</label><input type="range" id="r" min="0" max="359"><output id="ro"></output></div>
+  <div class="row"><label>左右轉</label><input type="range" id="yw" min="0" max="359"><output id="ywo"></output><button class="rot90" data-rot="yw">+90°</button></div>
+  <div class="row"><label>前後傾</label><input type="range" id="r" min="0" max="359"><output id="ro"></output><button class="rot90" data-rot="r">+90°</button></div>
+  <div class="row"><label>左右倒</label><input type="range" id="rl" min="0" max="359"><output id="rlo"></output><button class="rot90" data-rot="rl">+90°</button></div>
+  <div class="msg" style="margin:0">旋轉會套用到預覽、Android WebXR 與 iPhone AR;Android 跌入 Google Scene Viewer 後備模式時,旋轉可能不會跟隨</div>
   <div class="row"><label>亮度</label><input type="range" id="e" min="2" max="30"><output id="eo"></output></div>
   <div class="row"><label>陰影</label><input type="range" id="h" min="0" max="20"><output id="ho"></output></div>
   <div class="row"><label>背景</label><div id="bgs" class="row" style="margin:0"></div></div>
   <div class="row"><label>自動旋轉</label><input type="checkbox" id="a"></div>
   <div class="row"><label>AR 固定尺寸</label><input type="checkbox" id="p"></div>
-  <div class="row"><label>AR 高度(cm)</label><input type="number" id="ah" min="1" max="500" placeholder="自動" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></div>
+  <div class="row"><label>目標高度(cm)</label><input type="number" id="ah" min="1" max="500" placeholder="自動" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></div>
+  <div class="msg" style="margin:0">填了目標高度,預覽與 AR 會以 cm 為準(大小% 暫不生效);留空則用大小%</div>
   <div class="msg" id="dim" style="margin:0"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
   <div class="row" id="acrow" style="display:none"><label>客戶切換動作</label><input type="checkbox" id="ac"><span class="msg" style="margin:0">勾選後,客戶頁可自行選擇動作</span></div>
   <div class="row" style="flex-wrap:wrap"><label>iPhone AR 檔</label><button id="usbtn" style="padding:6px 12px">上載 .usdz</button><button id="usdel" style="padding:6px 12px;display:none">移除</button><input type="file" id="usfile" accept=".usdz" hidden><span class="msg" id="usmsg" style="margin:0"></span></div>
+ </div>
+ <div class="card"><b>天氣／氣氛效果</b>
+  <div class="row"><label>效果</label><select id="wx" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"><option value="none">無</option><option value="rain">下雨</option><option value="snow">飄雪</option><option value="lightning">閃電</option><option value="petals">彼岸花瓣</option><option value="stardust">星塵</option><option value="bubbles">泡泡</option><option value="fireflies">螢火蟲</option></select></div>
+  <div class="row"><label>密度</label><input type="range" id="wxd" min="10" max="200" step="10"><output id="wxdo"></output></div>
+  <div class="row"><label>速度</label><input type="range" id="wxs" min="20" max="200" step="10"><output id="wxso"></output></div>
+  <div class="msg" style="margin:0">效果只在預覽與鏡頭拍照模式顯示,拍照會合成入相;iPhone／Android 系統 AR 地面擺放時不會出現。閃電為間隔數秒的單閃,避免頻閃;裝置開啟「減少動態」時效果會靜止。</div>
  </div>
  <div class="card"><b>特效圖片</b> <span class="msg">PNG / GIF / WebP</span>
   <div style="margin-top:6px"><button id="fxup">上載圖片</button><input type="file" id="fxfile" accept="image/*" hidden></div>
@@ -75,13 +89,14 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="fx.js"></script>
+<script src="weather.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${B}/${k}`;
 const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
-const DEF={s:100,r:0,e:10,h:10,a:0,b:0,p:0,ah:0,am:'',ac:0,us:0};
-const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={};
+const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100};
+const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={},modelH=0;
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const mv=$('mv');
 mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation()},true);
@@ -92,8 +107,12 @@ sb.auth.getSession().then(({data})=>{if(!data.session)location.replace('index.ht
 $('out').onclick=async()=>{await sb.auth.signOut();location.replace('index.html')};
 
 BGS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.onclick=()=>{st.b=i;sync()};$('bgs').appendChild(b)});
-['s','r','e','h'].forEach(k=>$(k).oninput=()=>{st[k]=+$(k).value;sync()});
-$('ah').oninput=()=>{st.ah=+$('ah').value||0};
+['s','r','yw','rl','e','h'].forEach(k=>$(k).oninput=()=>{st[k]=+$(k).value;sync()});
+document.querySelectorAll('.rot90').forEach(b=>b.onclick=()=>{const k=b.dataset.rot;st[k]=((st[k]||0)+90)%360;$(k).value=st[k];sync()});
+$('ah').oninput=()=>{st.ah=+$('ah').value||0;sync()};
+$('wx').onchange=()=>{st.wx=$('wx').value;sync()};
+['wxd','wxs'].forEach(k=>$(k).oninput=()=>{st[k]=+$(k).value;sync()});
+function effScale(){return (st.ah>0&&modelH>0)?(st.ah/100)/modelH:st.s/100}
 function applyAnim(){
   if(!mv.src)return;
   try{
@@ -118,6 +137,7 @@ function usUI(){
   $('usdel').style.display=st.us?'inline-block':'none';
 }
 async function saveJson(){
+  if(modelH>0)st.mh=+modelH.toFixed(5);
   const {error}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
   if(error)throw error;
 }
@@ -137,11 +157,103 @@ $('usdel').onclick=async()=>{
   if(!cur||!confirm('移除 iPhone 專用檔?'))return;
   try{await sb.storage.from(B).remove([cur+'.usdz']);st.us=0;await saveJson();usUI()}catch(e){$('usmsg').textContent='移除失敗:'+(e.message||e)}
 };
+
+/*GLBCHECK-BEGIN*/
+function parseGlbInfo(buf){
+  const dv=new DataView(buf);
+  if(buf.byteLength<20||dv.getUint32(0,true)!==0x46546C67)throw new Error('不是 GLB 檔案');
+  const jlen=dv.getUint32(12,true);
+  if(20+jlen>buf.byteLength)throw new Error('GLB 資料未完整');
+  const g=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jlen)));
+  const ext=g.extensionsUsed||[],extReq=g.extensionsRequired||[];
+  let tris=0,hasTex=false,hasColor=false,hasUV=false;
+  (g.materials||[]).forEach(m=>{if(m.pbrMetallicRoughness&&m.pbrMetallicRoughness.baseColorTexture)hasTex=true});
+  const norm=(a,v)=>{if(!a.normalized)return v;const mx={5120:127,5121:255,5122:32767,5123:65535,5125:4294967295}[a.componentType];return mx?Math.max(v/mx,a.componentType===5120||a.componentType===5122?-1:0):v};
+  const ident=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  const mul=(A,B)=>{const o=new Array(16).fill(0);for(let c=0;c<4;c++)for(let r2=0;r2<4;r2++)for(let k=0;k<4;k++)o[c*4+r2]+=A[k*4+r2]*B[c*4+k];return o};
+  const nodeMat=n=>{
+    if(n.matrix)return n.matrix.slice();
+    const t=n.translation||[0,0,0],q=n.rotation||[0,0,0,1],sc=n.scale||[1,1,1];
+    const[x,y,z,w]=q,x2=x+x,y2=y+y,z2=z+z;
+    const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2;
+    return[(1-(yy+zz))*sc[0],(xy+wz)*sc[0],(xz-wy)*sc[0],0,(xy-wz)*sc[1],(1-(xx+zz))*sc[1],(yz+wx)*sc[1],0,(xz+wy)*sc[2],(yz-wx)*sc[2],(1-(xx+yy))*sc[2],0,t[0],t[1],t[2],1];
+  };
+  let mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30],found=false;
+  const walk=(idx,parent)=>{
+    const n=(g.nodes||[])[idx];if(!n)return;
+    const m=mul(parent,nodeMat(n));
+    if(n.mesh!==undefined&&g.meshes&&g.meshes[n.mesh]){
+      g.meshes[n.mesh].primitives.forEach(pr=>{
+        const at=pr.attributes||{};
+        if(at.COLOR_0!==undefined)hasColor=true;
+        if(at.TEXCOORD_0!==undefined)hasUV=true;
+        const pos=g.accessors[at.POSITION];
+        if(pos){
+          const cnt=pr.indices!==undefined?g.accessors[pr.indices].count:pos.count;
+          const mode=pr.mode===undefined?4:pr.mode;
+          tris+=mode===4?cnt/3:(mode===5||mode===6?Math.max(0,cnt-2):0);
+          if(pos.min&&pos.max){
+            for(let i=0;i<8;i++){
+              const p=[norm(pos,i&1?pos.max[0]:pos.min[0]),norm(pos,i&2?pos.max[1]:pos.min[1]),norm(pos,i&4?pos.max[2]:pos.min[2])];
+              const wp=[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
+              for(let a=0;a<3;a++){mn[a]=Math.min(mn[a],wp[a]);mx[a]=Math.max(mx[a],wp[a])}
+              found=true;
+            }
+          }
+        }
+      });
+    }
+    (n.children||[]).forEach(c=>walk(c,m));
+  };
+  const scene=(g.scenes||[])[g.scene||0];
+  if(scene)(scene.nodes||[]).forEach(n=>walk(n,ident()));
+  return{heightM:found?mx[1]-mn[1]:0,widthM:found?mx[0]-mn[0]:0,depthM:found?mx[2]-mn[2]:0,
+    minY:found?mn[1]:0,tris:Math.round(tris),hasTex,hasColor,hasUV,ext,extReq,
+    animations:(g.animations||[]).length};
+}
+/*GLBCHECK-END*/
+function showCheck(info,sizeBytes){
+  const el=$('chk');el.style.display='block';
+  const cm=info.heightM*100,fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
+  const L=[];
+  L.push('<b>模型檢查</b>(高度以 GLB 節點變換加頂點範圍估算,綁骨動畫姿勢不計)');
+  L.push('原始高度:'+fm(cm)+'、闊:'+fm(info.widthM*100)+'、深:'+fm(info.depthM*100));
+  L.push('面數(三角形):約 '+info.tris.toLocaleString()+'、檔案:'+fmt(sizeBytes));
+  if(info.hasTex)L.push('<span class="ok">✓ 有貼圖(baseColorTexture),iPhone AR 顏色應該正常</span>');
+  else if(info.hasColor)L.push('<span class="bad">⚠ 只有頂點色、沒有貼圖:iPhone AR 即時轉換時顏色會遺失,模型會變白色。請將頂點色烘焙成貼圖,或上載 .usdz</span>');
+  else L.push('<span class="warn">⚠ 沒有貼圖也沒有頂點色,模型只有純色材質</span>');
+  const badExt=info.ext.filter(e=>/meshopt|draco/i.test(e));
+  if(badExt.length)L.push('<span class="bad">⚠ 使用了壓縮擴展('+badExt.join(', ')+'):本頁未設定解壓器,可能載入失敗。請匯出無壓縮 GLB</span>');
+  if(cm>0&&cm<3)L.push('<span class="warn">⚠ 原始高度太小,AR 裡幾乎看不見,建議填目標高度(cm)</span>');
+  if(cm>300)L.push('<span class="warn">⚠ 原始高度太大,AR 裡可能巨大或看不見,建議填目標高度(cm)</span>');
+  if(info.minY<-0.01||info.minY>0.01)L.push('<span class="warn">⚠ 模型底部不在原點(最低點 '+(info.minY*100).toFixed(1)+' cm),AR 擺放可能浮起或沉入地面</span>');
+  if(info.tris>500000)L.push('<span class="warn">⚠ 面數超過 50 萬,手機載入可能慢或卡頓,建議減面或重拓撲</span>');
+  if(sizeBytes>15*1048576)L.push('<span class="warn">⚠ 檔案超過 15 MB,客人用流動數據載入會慢</span>');
+  el.innerHTML=L.join('<br>');
+}
+async function checkFile(f){
+  try{const info=parseGlbInfo(await f.arrayBuffer());modelH=info.heightM||modelH;showCheck(info,f.size);sync()}
+  catch(e){const el=$('chk');el.style.display='block';el.innerHTML='<span class="bad">⚠ 模型檢查失敗:'+(e.message||e)+'</span>'}
+}
+async function checkUrl(url,sizeBytes){
+  try{
+    let r=await fetch(url,{headers:{Range:'bytes=0-1048575'}});
+    let buf=await r.arrayBuffer();
+    if(buf.byteLength>=20){
+      const jlen=new DataView(buf).getUint32(12,true);
+      if(20+jlen>buf.byteLength){
+        r=await fetch(url,{headers:{Range:'bytes=0-'+(20+jlen-1)}});buf=await r.arrayBuffer();
+      }
+    }
+    const info=parseGlbInfo(buf);modelH=info.heightM||modelH;showCheck(info,sizeBytes||buf.byteLength);sync();
+  }catch(e){const el=$('chk');el.style.display='block';el.innerHTML='<span class="warn">模型檢查未能完成(不影響使用):'+(e.message||e)+'</span>'}
+}
+
 async function showDim(){
   if(!mv.src)return;
   try{
     mv.setAttribute('scale','1 1 1');await mv.updateComplete;
-    const d=mv.getDimensions();sync();
+    const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;sync();
     const h=d.y*100,w=Math.max(d.x,d.z)*100,fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
     let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w);
     if(h<3||h>300)t+='。這個尺寸在 AR 裡會太小或太大,建議填寫上面的「AR 高度」';
@@ -151,23 +263,24 @@ async function showDim(){
 mv.addEventListener('load',()=>setTimeout(showDim,300));
 $('a').onchange=()=>{st.a=$('a').checked?1:0;sync()};
 $('p').onchange=()=>{st.p=$('p').checked?1:0;sync()};
-function setUI(){usUI();$('ac').checked=!!st.ac;$('ah').value=st.ah||'';['s','r','e','h'].forEach(k=>$(k).value=st[k]);$('a').checked=!!st.a;$('p').checked=!!st.p}
+function setUI(){usUI();$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p}
 function sync(){
-  $('so').textContent=st.s+'%';$('ro').textContent=st.r+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);
+  $('so').textContent=st.s+'%';$('ro').textContent=(st.r||0)+'°';$('ywo').textContent=(st.yw||0)+'°';$('rlo').textContent=(st.rl||0)+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);$('wxdo').textContent=(st.wxd||100)+'%';$('wxso').textContent=(st.wxs||100)+'%';
+  if(window.WX)WX.set(st);
   [...$('bgs').children].forEach((b,i)=>b.classList.toggle('on',i===st.b));
-  const sc=st.s/100;
-  mv.setAttribute('scale',`${sc} ${sc} ${sc}`);mv.setAttribute('orientation',`0deg ${st.r}deg 0deg`);
+  const sc=effScale();
+  mv.setAttribute('scale',`${sc} ${sc} ${sc}`);mv.setAttribute('orientation',`${st.rl||0}deg ${st.r||0}deg ${st.yw||0}deg`);
   mv.setAttribute('exposure',st.e/10);mv.setAttribute('shadow-intensity',st.h/10);
   $('stage').style.backgroundColor=BGS[st.b];
   st.a?mv.setAttribute('auto-rotate',''):mv.removeAttribute('auto-rotate');
 }
-sync();
+WX.init($('wb'),$('wf'));setUI();sync();
 
 $('drop').onclick=()=>$('file').click();
 function newModel(){
   pending=null;cur=null;st=newSt();sel=null;setUI();sync();renderFx();drawSps();
   $('file').value='';mv.style.display='none';mv.removeAttribute('src');mv.src=null;$('drop').style.display='block';
-  $('fname').textContent='';$('save').disabled=true;$('qrw').style.display='none';$('gm').textContent='';
+  $('fname').textContent='';$('chk').style.display='none';modelH=0;$('save').disabled=true;$('qrw').style.display='none';$('gm').textContent='';
 }
 $('nw').onclick=()=>{newModel();window.scrollTo(0,0)};
 $('file').onchange=()=>{
@@ -177,7 +290,7 @@ $('file').onchange=()=>{
   pending=f;cur=null;st=newSt();setUI();$('file').value='';
   if(localUrl)URL.revokeObjectURL(localUrl);localUrl=URL.createObjectURL(f);
   resetCam();mv.src=localUrl;sel=null;renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
-  $('fname').textContent=f.name+'('+fmt(f.size)+',未儲存)';$('save').disabled=false;$('qrw').style.display='none';sync();
+  $('fname').textContent=f.name+'('+fmt(f.size)+',未儲存)';$('save').disabled=false;$('qrw').style.display='none';modelH=0;sync();checkFile(f);
 };
 
 function viewLink(){return new URL('view.html?m='+encodeURIComponent(cur),location.href).href}
@@ -197,6 +310,7 @@ $('save').onclick=async()=>{
       const {error}=await sb.storage.from(B).upload(key,pending,{contentType:'model/gltf-binary'});
       if(error)throw error;cur=key;pending=null;
     }
+    if(modelH>0)st.mh=+modelH.toFixed(5);
     const {error:e2}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
     if(e2)throw e2;
     usUI();gm.textContent='已儲存!用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
@@ -212,7 +326,7 @@ $('op').onclick=()=>window.open(viewLink(),'_blank');
 let sel=null;
 const ANL={none:'無',flash:'閃爍',fade:'淡入淡出',twinkle:'閃亮',float:'上下浮動',bounce:'彈跳',pulse:'脈動',heartbeat:'心跳',sway:'左右搖擺',shake:'震動',orbit:'環繞',spin:'旋轉'};
 $('fa').innerHTML=Object.entries(ANL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-FX.init(mv,$('lb'),$('lf'),{edit:true,getScale:()=>st.s/100,onSelect:id=>{sel=id;FX.select(id);drawSps()}});
+FX.init(mv,$('lb'),$('lf'),{edit:true,getScale:()=>effScale(),onSelect:id=>{sel=id;FX.select(id);drawSps()}});
 const fxUrl=s=>pub('fx/'+s.f),cs=()=>st.sp.find(s=>s.id===sel);
 function renderFx(){FX.set(st.sp,fxUrl);FX.select(sel)}
 function fxMsg(t,e){$('fxm').className='msg'+(e?' err':'');$('fxm').textContent=t}
@@ -227,7 +341,7 @@ $('fm').onchange=()=>{const s=cs();if(s){s.m=$('fm').value;$('fyrow').style.disp
 $('fa').onchange=()=>{const s=cs();if(s){s.an=$('fa').value;FX.touch(s)}};
 function fzLabel(){const v=+$('fz').value;$('fzo').textContent=v<0?'後 '+(-v):'前 '+(v+1)}
 $('fz').oninput=()=>{const s=cs();if(s){s.lz=+$('fz').value;delete s.l;fzLabel();FX.touch(s);fxMsg(s.lz<0?'圖片在模型後面時,請拖動圖片中心的紫色圓點來移位':'')}};
-$('fpl').onclick=()=>{const s=cs();if(!s)return;const t=mv.getCameraTarget(),sc=st.s/100;s.x=+(t.x/sc).toFixed(4);s.y=+(t.y/sc).toFixed(4);s.z=+(t.z/sc).toFixed(4)};
+$('fpl').onclick=()=>{const s=cs();if(!s)return;const t=mv.getCameraTarget(),sc=effScale();s.x=+(t.x/sc).toFixed(4);s.y=+(t.y/sc).toFixed(4);s.z=+(t.z/sc).toFixed(4)};
 $('fdel').onclick=()=>{st.sp=st.sp.filter(s=>s.id!==sel);sel=null;renderFx();drawSps()};
 function addSprite(f){
   if(!mv.src){fxMsg('請先上載或選擇一個模型',1);return}
@@ -285,7 +399,7 @@ async function edit(key){
   pending=null;cur=key;st=newSt();
   try{const r=await fetch(pub(key+'.json')+'?t='+Date.now());if(r.ok)st={...newSt(),...await r.json()}}catch(e){}
   if(!Array.isArray(st.sp))st.sp=[];sel=null;setUI();resetCam();mv.src=pub(key);renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
-  $('fname').textContent=key.replace(/^[a-z0-9]{1,6}-/,'')+(sizes[key]?'('+fmt(sizes[key])+')':'');$('save').disabled=false;sync();drawQR();window.scrollTo(0,0);
+  $('fname').textContent=key.replace(/^[a-z0-9]{1,6}-/,'')+(sizes[key]?'('+fmt(sizes[key])+')':'');$('save').disabled=false;modelH=st.mh||0;sync();drawQR();window.scrollTo(0,0);checkUrl(pub(key),sizes[key]);
 }
 async function del(key){
   if(!confirm('確定刪除?已印出的 QR 會失效。'))return;
