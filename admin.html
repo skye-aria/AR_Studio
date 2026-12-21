@@ -53,7 +53,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div class="row"><label>陰影</label><input type="range" id="h" min="0" max="20"><output id="ho"></output></div>
   <div class="row"><label>背景</label><div id="bgs" class="row" style="margin:0"></div></div>
   <div class="row"><label>原色顯示</label><input type="checkbox" id="ul"><span class="msg" style="margin:0">VTuber 風格:顏色接近貼圖原色,不受光影洗淡</span></div>
-  <div class="msg" style="margin:0">適合綽貓喵這類角色模型;產品模型想保留真實光影就不要開。預覽與鏡頭拍照會跟隨;系統 AR 地面擺放(WebXR／Scene Viewer／Quick Look)可能不完全跟隨,顏色或有分別。舊模型預設關閉,不受影響。</div>
+  <div class="msg" style="margin:0">適合綽貓喵這類角色模型;產品模型想保留真實光影就不要開。預覽與鏡頭拍照會跟隨;系統 AR 地面擺放(WebXR／Scene Viewer／Quick Look)可能不完全跟隨,顏色或有分別。舊模型預設關閉,不受影響。上載時會自動補原色槽,舊模型重新上載一次即可。</div>
   <div class="row"><label>自動旋轉</label><input type="checkbox" id="a"></div>
   <div class="row"><label>AR 固定尺寸</label><input type="checkbox" id="p"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
@@ -423,17 +423,31 @@ function drawQR(){
 }
 $('save').onclick=async()=>{
   const gm=$('gm');gm.className='msg';gm.textContent='儲存中…';$('save').disabled=true;
+  let slotNote='';
   try{
     if(pending){
       const safe=pending.name.replace(/\.glb$/i,'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,40)||'model';
       const key=Math.random().toString(36).slice(2,8)+'-'+safe+'.glb';
-      const {error}=await sb.storage.from(B).upload(key,pending,{contentType:'model/gltf-binary'});
+      // 上載前補 emissive 貼圖槽,令「原色顯示」有槽可用(見 fx.js addEmissiveSlots);
+      // 處理失敗就照樣上載原檔,不阻礙儲存。
+      let upFile=pending;
+      try{
+        if(window.FX&&FX.addEmissiveSlots){
+          const r=FX.addEmissiveSlots(await pending.arrayBuffer());
+          if(r&&r.added>0){
+            upFile=new Blob([r.buffer],{type:'model/gltf-binary'});
+            slotNote='(已自動補原色槽 '+r.added+' 個)';
+            console.log('addEmissiveSlots: 已補原色槽',r.added,'個');
+          }
+        }
+      }catch(e){console.warn('addEmissiveSlots 失敗,上載原檔',e);upFile=pending}
+      const {error}=await sb.storage.from(B).upload(key,upFile,{contentType:'model/gltf-binary'});
       if(error)throw error;cur=key;pending=null;
     }
     if(modelH>0)st.mh=+modelH.toFixed(5);
     const {error:e2}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
     if(e2)throw e2;
-    usUI();gm.textContent='已儲存!用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
+    usUI();gm.textContent='已儲存!'+slotNote+'用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
   }catch(e){gm.className='msg err';gm.textContent='失敗:'+(e.message||e)}
   $('save').disabled=false;
 };
