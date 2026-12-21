@@ -28,8 +28,8 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
  <div class="card mvcard">
   <div id="drop">點擊選擇 .glb 檔案(約 15 MB 內)</div>
   <input type="file" id="file" accept=".glb" hidden>
-  <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" min-camera-orbit="-Infinity 0deg 8%" max-camera-orbit="Infinity 180deg 6000%"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
-  <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放　雙擊：回中(預覽大小與客戶頁一致)</div>
+  <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls disable-tap disable-pan touch-action="none" interaction-prompt="none" min-camera-orbit="-Infinity 0deg 8%" max-camera-orbit="Infinity 180deg 6000%"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
+  <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放　雙擊：回中(預覽大小與客戶頁一致,雙指可把模型移到任何位置)</div>
   <div class="msg" id="fname"></div>
   <div id="chk"></div>
  </div>
@@ -37,10 +37,14 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 </section>
 <section style="display:grid;gap:16px;align-content:start">
  <div class="card"><b>編輯</b>
-  <div class="row" id="srow"><label>大小%</label><input type="range" id="s" min="10" max="300"><output id="so"></output></div>
+  <div style="margin-top:10px"><b>AR 真實大小</b> <span class="msg" style="margin:0">(模型放到地面時的實際尺寸)</span></div>
+  <div class="row" id="srow"><label>AR 大小%</label><input type="range" id="s" min="10" max="300"><output id="so"></output></div>
   <div class="row"><label>目標高度(cm)</label><input type="number" id="ah" min="1" max="500" placeholder="自動" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></div>
-  <div class="msg" style="margin:0">「目標高度」= AR 裡的真實高度,填了以 cm 為準,「大小%」即停用不生效;留空則 AR 真實大小 = 原始尺寸 × 大小%。預覽會自動取景,管理頁與客戶頁看到的模型大小一致,不代表 AR 真實尺寸;客戶頁「大小」滑桿只改觀看距離,不改 AR 尺寸。</div>
+  <div class="msg" style="margin:0">「目標高度」填了以 cm 為準,「AR 大小%」即停用不生效;留空則 AR 真實高度 = 原始高度 × AR 大小%。改這裡只改 AR 真實尺寸,<b>預覽畫面大小不會變</b>(預覽自動取景),請看下方計算結果確認實際高度。</div>
   <div class="msg" id="dim" style="margin:0"></div>
+  <div style="margin-top:14px"><b>客戶預覽大小</b> <span class="msg" style="margin:0">(客人開頁第一眼看到多大)</span></div>
+  <div class="row"><label>預覽大小</label><input type="range" id="pv" min="0" max="1000" step="1"><output id="pvo"></output></div>
+  <div class="msg" style="margin:0">數值 = 模型約佔畫面高度的百分比(85% 填滿大半畫面、30% 細一點、5% 好細)。上方預覽即時跟隨,與客戶頁開頁大小完全一致;儲存後客人開頁就是這個大小,客人仍可用滑桿/捏合自行縮放。不影響 AR 真實大小。鏡頭拍照模式預設約 30% 方便構圖。</div>
   <div class="row"><label>左右轉</label><input type="range" id="yw" min="0" max="359"><output id="ywo"></output><button class="rot90" data-rot="yw">+90°</button></div>
   <div class="row"><label>前後傾</label><input type="range" id="r" min="0" max="359"><output id="ro"></output><button class="rot90" data-rot="r">+90°</button></div>
   <div class="row"><label>左右倒</label><input type="range" id="rl" min="0" max="359"><output id="rlo"></output><button class="rot90" data-rot="rl">+90°</button></div>
@@ -96,7 +100,7 @@ const $=id=>document.getElementById(id);
 const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${B}/${k}`;
 const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
-const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100};
+const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100};
 const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={},modelH=0,frameR=0,prevScale=0,rawDims=null;
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const mv=$('mv');
@@ -105,19 +109,68 @@ mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();frameC
 // 不用容器寬高比),所以管理預覽與客戶頁預設顯示大小一致。之前管理頁用
 // model-viewer 自動取景(auto),容器比例不同、改大小% 時預覽直接變大變小,
 // 與客戶頁重新取景的結果衝突。
-function resetFrameState(){frameR=0;prevScale=0;rawDims=null;try{mv.fieldOfView='auto';mv.cameraOrbit='auto auto auto';mv.cameraTarget='auto auto auto'}catch(e){}}
+// 預覽大小 pv%:模型約佔畫面高度百分比,對數滑桿 0..1000 -> 2%..200%(與客戶頁相同)
+const P_MIN=2,P_MAX=200,clampP=v=>Math.max(P_MIN,Math.min(P_MAX,+v||85));
+const sliderToP=t=>P_MIN*Math.pow(P_MAX/P_MIN,Math.max(0,Math.min(1000,t))/1000);
+const pToSlider=p=>Math.round(1000*Math.log(clampP(p)/P_MIN)/Math.log(P_MAX/P_MIN));
+let pvActive=false;
+// 自訂畫面偏移(與客戶頁相同):內置 pan 移動範圍被中心圓形邊界限制,細尺寸拉不到邊,
+// 改為整塊畫布 CSS 平移,雙指可把模型移到預覽框任何位置;FX 圖片同步偏移。
+let viewOff={x:0,y:0};
+function applyOffset(){
+  const stg=$('stage'),W=stg?stg.clientWidth:innerWidth,H=stg?stg.clientHeight:innerHeight;
+  viewOff.x=Math.max(-W/2,Math.min(W/2,viewOff.x));
+  viewOff.y=Math.max(-H/2,Math.min(H/2,viewOff.y));
+  mv.style.transform=(viewOff.x||viewOff.y)?`translate(${viewOff.x}px,${viewOff.y}px)`:'';
+  if(window.FX&&FX.setOffset)FX.setOffset(viewOff.x,viewOff.y);
+}
+(function(){
+  const ptrs=new Map();
+  mv.addEventListener('pointerdown',e=>ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,btn:e.button,shift:e.shiftKey}));
+  mv.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId);if(!p)return;
+    if(ptrs.size===2){
+      const pts=[...ptrs.values()],mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+      p.x=e.clientX;p.y=e.clientY;
+      const q=[...ptrs.values()];
+      viewOff.x+=(q[0].x+q[1].x)/2-mx;viewOff.y+=(q[0].y+q[1].y)/2-my;applyOffset();return;
+    }
+    if(ptrs.size===1&&(p.btn===2||p.shift)){viewOff.x+=e.clientX-p.x;viewOff.y+=e.clientY-p.y;applyOffset()}
+    p.x=e.clientX;p.y=e.clientY;
+  });
+  mv.addEventListener('contextmenu',e=>e.preventDefault());
+  const up=e=>ptrs.delete(e.pointerId);
+  mv.addEventListener('pointerup',up);mv.addEventListener('pointercancel',up);
+})();
+function resetFrameState(){frameR=0;prevScale=0;rawDims=null;viewOff={x:0,y:0};applyOffset();try{mv.fieldOfView='auto';mv.cameraOrbit='auto auto auto';mv.cameraTarget='auto auto auto'}catch(e){}}
 function setOrbitLimits(){
-  if(frameR>0){mv.minCameraOrbit=`-Infinity 0deg ${frameR*0.08}m`;mv.maxCameraOrbit=`Infinity 180deg ${frameR*40}m`}
+  if(frameR>0){mv.minCameraOrbit=`-Infinity 0deg ${FX.radiusForPercent(frameR,P_MAX)}m`;mv.maxCameraOrbit=`Infinity 180deg ${FX.radiusForPercent(frameR,P_MIN)}m`}
   else{mv.minCameraOrbit='-Infinity 0deg 8%';mv.maxCameraOrbit='Infinity 180deg 6000%'}
 }
 function frameCam(){
+  viewOff={x:0,y:0};applyOffset();
   try{
     if(!(frameR>0))return;
     const o=mv.getCameraOrbit();
-    mv.fieldOfView='auto';mv.cameraTarget='auto auto auto';mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR}m`;
+    mv.fieldOfView='auto';mv.cameraTarget='auto auto auto';mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${FX.radiusForPercent(frameR,clampP(st.pv))}m`;
     if(mv.jumpCameraToGoal)mv.jumpCameraToGoal();
   }catch(e){}
 }
+// 預覽大小滑桿/捏合:即時改變預覽顯示大小,存入 st.pv 作客戶開頁預設
+$('pv').addEventListener('pointerdown',()=>pvActive=true);
+addEventListener('pointerup',()=>pvActive=false);
+$('pv').oninput=()=>{
+  st.pv=Math.round(sliderToP(+$('pv').value));$('pvo').textContent=st.pv+'%';
+  if(frameR>0){try{const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${FX.radiusForPercent(frameR,st.pv)}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}catch(e){}}
+};
+mv.addEventListener('camera-change',()=>{
+  if(pvActive||!(frameR>0))return;
+  try{
+    const rad=mv.getCameraOrbit().radius;if(!(rad>0))return;
+    const p=Math.round(clampP(FX.percentForRadius(frameR,rad)));
+    if(p!==st.pv){st.pv=p;$('pv').value=pToSlider(p);$('pvo').textContent=p+'%'}
+  }catch(e){}
+});
 // 轉屏/視窗改變時垂直視角可能改變:重算 frameR 並等比調整距離,保持高度比例不變
 let reframeT=null;
 addEventListener('resize',()=>{
@@ -303,19 +356,24 @@ function updateDim(){
   const fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
   const h=rawDims.y*100,w=Math.max(rawDims.x,rawDims.z)*100;
   const arH=st.ah>0?st.ah:h*(st.s||100)/100;
-  let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w)+';AR 真實高度約 '+fm(arH)+(st.ah>0?'(目標高度)':'(原始 × 大小%)');
-  if(arH<3||arH>300)t+='。這個高度在 AR 裡會太小或太大,建議填寫「目標高度(cm)」';
-  $('dim').textContent=t;
+  let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w)+'<br>AR 真實高度:';
+  t+=st.ah>0?('目標高度 '+fm(arH)):(fm(h)+' × '+(st.s||100)+'% = <b>'+fm(arH)+'</b>');
+  if(arH>100)t+=' <span style="color:#e8a13a">⚠ 超過 1 米,放到地面會好大,請確認是否想要這個尺寸</span>';
+  else if(arH>50)t+=' <span style="color:#e8a13a">⚠ 超過 50 cm,放到地面會幾大,請確認是否想要這個尺寸</span>';
+  if(arH<3)t+=' <span style="color:#e8a13a">⚠ 太細,AR 裡幾乎看不見,建議填「目標高度(cm)」</span>';
+  if(arH>300)t+=' <span style="color:#e5534b">⚠ 超過 3 米,AR 裡可能巨大或看不見,建議填「目標高度(cm)」</span>';
+  $('dim').innerHTML=t;
 }
 mv.addEventListener('load',()=>setTimeout(showDim,300));
 $('a').onchange=()=>{st.a=$('a').checked?1:0;sync()};
 $('p').onchange=()=>{st.p=$('p').checked?1:0;sync()};
-function setUI(){usUI();$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p}
+function setUI(){usUI();st.pv=Math.round(clampP(st.pv));$('pv').value=pToSlider(st.pv);$('pvo').textContent=st.pv+'%';$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p}
 function sync(){
   $('so').textContent=st.s+'%';
   // 填了目標高度,大小% 不生效:停用滑桿,避免兩者打架
   $('s').disabled=st.ah>0;$('srow').style.opacity=st.ah>0?0.45:1;
-  $('s').title=st.ah>0?'已填目標高度,大小% 不生效':'';$('ro').textContent=(st.r||0)+'°';$('ywo').textContent=(st.yw||0)+'°';$('rlo').textContent=(st.rl||0)+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);$('wxdo').textContent=(st.wxd||100)+'%';$('wxso').textContent=(st.wxs||100)+'%';
+  $('s').title=st.ah>0?'已填目標高度,AR 大小% 不生效':'';
+  if(!pvActive){$('pv').value=pToSlider(st.pv);$('pvo').textContent=Math.round(clampP(st.pv))+'%'}$('ro').textContent=(st.r||0)+'°';$('ywo').textContent=(st.yw||0)+'°';$('rlo').textContent=(st.rl||0)+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);$('wxdo').textContent=(st.wxd||100)+'%';$('wxso').textContent=(st.wxs||100)+'%';
   if(window.WX)WX.set(st);
   [...$('bgs').children].forEach((b,i)=>b.classList.toggle('on',i===st.b));
   const sc=effScale();

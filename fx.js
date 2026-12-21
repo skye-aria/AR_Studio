@@ -90,9 +90,14 @@ const FX=window.FX={
     const tan=Math.tan(((fov>0?fov:45)*Math.PI/180)/2);
     return (eff>0&&tan>0)?eff/(2*0.85*tan):0;
   },
+  // 大小滑桿語意:數值 P% = 模型(以 eff 尺寸計)約佔畫面高度的百分比。
+  // frameR 是 P=85 時的鏡頭距離,所以距離 = frameR*85/P,P = 85*frameR/距離。
+  // 例:P=5 模型約佔畫面高 5%(好細),P=85 填滿大半畫面,P=200 超出畫面。
+  radiusForPercent(frameR,p){return (frameR>0&&p>0)?frameR*85/p:0},
+  percentForRadius(frameR,r){return (frameR>0&&r>0)?85*frameR/r:0},
   // 客戶頁以縮放後尺寸算出的 framing 半徑覆寫擷取到的 r0(擷取時機可能在 scale 未定時)
   setR0(r){if(C&&r>0)C.r0=r},
-  // 拍照模式模型畫布平移時,特效圖片投影同步偏移(px),保持與模型相對位置;預覽/管理頁為 0
+  // 模型畫布平移時(預覽/拍照/管理頁自訂移動),特效圖片投影同步偏移(px),保持與模型相對位置
   setOffset(x,y){if(C){C.ox=x||0;C.oy=y||0}},
   set(list,url){
     C.list=list||[];C.url=url;C.back.innerHTML='';C.front.innerHTML='';C.els={};
