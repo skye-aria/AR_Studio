@@ -53,7 +53,19 @@ function positionGesture(){
 }
 addEventListener('resize',positionGesture);addEventListener('orientationchange',()=>setTimeout(positionGesture,100));requestAnimationFrame(positionGesture);
 let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,wx:'none',wxd:100,wxs:100},stream=null,modelH=0,homeTarget=null,frameR=0;
+// 拍照模式畫面偏移(px):model-viewer 內置 pan 移動 cameraTarget,範圍受模型尺寸/鏡頭距離限制,
+// 細模型拉不到畫面下方。改為整塊畫布 CSS 平移,模型中心可去到畫面任何位置(邊緣為止),
+// 與模型大小無關。FX 圖片經 FX.setOffset 同步偏移;拍照合成時把模型圖畫在偏移位置。
+let camOff={x:0,y:0};
+function applyOffset(){
+  camOff.x=Math.max(-innerWidth/2,Math.min(innerWidth/2,camOff.x));
+  camOff.y=Math.max(-innerHeight/2,Math.min(innerHeight/2,camOff.y));
+  mv.style.transform=(camOff.x||camOff.y)?`translate(${camOff.x}px,${camOff.y}px)`:'';
+  if(window.FX&&FX.setOffset)FX.setOffset(camOff.x,camOff.y);
+}
+addEventListener('resize',applyOffset);
 function recenter(){
+  camOff={x:0,y:0};applyOffset();
   try{
     const o=mv.getCameraOrbit();
     let base=FX.r0()||frameR||o.radius;
@@ -68,7 +80,22 @@ function recenter(){
 mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();recenter()},true);
 (function(){
   const ptrs=new Map();let downAt=0,downX=0,downY=0,maxPtrs=0,lastTap=0,lastX=0,lastY=0;
-  mv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,1);maxPtrs=Math.max(maxPtrs,ptrs.size);if(ptrs.size===1){downAt=performance.now();downX=e.clientX;downY=e.clientY}});
+  mv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,btn:e.button,shift:e.shiftKey});maxPtrs=Math.max(maxPtrs,ptrs.size);if(ptrs.size===1){downAt=performance.now();downX=e.clientX;downY=e.clientY}});
+  // 拍照模式移動:雙指中點拖移(同時捏合縮放照常),或桌面右鍵/Shift 拖移。單指維持旋轉。
+  mv.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId);if(!p)return;
+    if(stream){
+      if(ptrs.size===2){
+        const pts=[...ptrs.values()],mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+        p.x=e.clientX;p.y=e.clientY;
+        const q=[...ptrs.values()];
+        camOff.x+=(q[0].x+q[1].x)/2-mx;camOff.y+=(q[0].y+q[1].y)/2-my;applyOffset();return;
+      }
+      if(ptrs.size===1&&(p.btn===2||p.shift)){camOff.x+=e.clientX-p.x;camOff.y+=e.clientY-p.y;applyOffset()}
+    }
+    p.x=e.clientX;p.y=e.clientY;
+  });
+  mv.addEventListener('contextmenu',e=>{if(stream)e.preventDefault()});
   const up=e=>{
     const wasSingle=maxPtrs<=1;ptrs.delete(e.pointerId);if(ptrs.size)return;maxPtrs=0;
     if(e.type!=='pointerup'||!wasSingle)return;
@@ -135,14 +162,23 @@ $('ar').onclick=async()=>{await prepAR();mv.activateAR();$('msg').textContent='�
 $('cam').onclick=async()=>{
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    $('vid').srcObject=stream;$('vid').style.display='block';apply();$('zs').value=30;{const r=FX.r0();if(r){mv.maxCameraOrbit=`Infinity 180deg ${r*20}m`;mv.minCameraOrbit=`-Infinity 0deg ${r*0.3}m`;zoomTo(r*100/30)}}
+    $('vid').srcObject=stream;$('vid').style.display='block';apply();$('zs').value=30;
+    // 停用內置 pan(範圍受限),移動改用自訂畫面偏移;touch-action none 避免瀏覽器截走垂直手勢
+    mv.setAttribute('disable-pan','');mv.setAttribute('touch-action','none');
+    camOff={x:0,y:0};applyOffset();
+    if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
+    {const r=FX.r0();if(r){mv.maxCameraOrbit=`Infinity 180deg ${r*20}m`;mv.minCameraOrbit=`-Infinity 0deg ${r*0.3}m`;zoomTo(r*100/30)}}
     $('cam').style.display=$('ar').style.display=$('ar2').style.display='none';$('snap').style.display=$('stop').style.display='inline-block';$('sz').style.display='flex';
     document.body.classList.add('cam');
     $('msg').textContent='用下方滑桿調整大小,拖動可旋轉,再按拍照';requestAnimationFrame(positionGesture);
   }catch(e){$('msg').textContent='未能開啟鏡頭,請允許鏡頭權限(需用 https 開啟)'}
 };
 function stopCam(){
-  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('vid').style.display='none';apply();mv.maxCameraOrbit='Infinity 180deg auto';mv.minCameraOrbit='-Infinity 0deg auto';if(FX.r0())zoomTo(FX.r0());
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('vid').style.display='none';apply();
+  mv.removeAttribute('disable-pan');mv.setAttribute('touch-action','pan-y');
+  camOff={x:0,y:0};applyOffset();
+  if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
+  mv.maxCameraOrbit='Infinity 180deg auto';mv.minCameraOrbit='-Infinity 0deg auto';if(FX.r0())zoomTo(FX.r0());
   $('cam').style.display='inline-block';$('ar').style.display=mv.canActivateAR?'inline-block':'none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none';
   document.body.classList.remove('cam');
   $('snap').style.display=$('stop').style.display='none';$('sz').style.display='none';$('msg').textContent='';requestAnimationFrame(positionGesture);
@@ -173,7 +209,7 @@ $('snap').onclick=async()=>{
   }catch(e){}});
   drawLayer($('lb'));WX.drawTo(g,W,H,0);
   const b=await mv.toBlob({mimeType:'image/png'});
-  const bm=await createImageBitmap(b);g.drawImage(bm,0,0,W,H);
+  const bm=await createImageBitmap(b);g.drawImage(bm,camOff.x*dpr,camOff.y*dpr,W,H);
   drawLayer($('lf'));WX.drawTo(g,W,H,1);
   c.toBlob(bl=>{const u=URL.createObjectURL(bl);$('img').src=u;$('sv').href=u;$('shot').style.display='flex'},'image/jpeg',.92);
 };

@@ -80,6 +80,8 @@ const FX=window.FX={
     requestAnimationFrame(loop);
   },
   r0(){return C&&C.r0},
+  // 拍照模式模型畫布平移時,特效圖片投影同步偏移(px),保持與模型相對位置;預覽/管理頁為 0
+  setOffset(x,y){if(C){C.ox=x||0;C.oy=y||0}},
   set(list,url){
     C.list=list||[];C.url=url;C.back.innerHTML='';C.front.innerHTML='';C.els={};
     if(C.handle)C.front.appendChild(C.handle);
@@ -93,7 +95,7 @@ const FX=window.FX={
 function dragTo(p,d,e){
   if(!C.cam||!d._zc)return;
   const rc=C.mv.getBoundingClientRect(),sc=C.o.getScale?C.o.getScale():1;
-  const P=FX.unproject(C.cam,e.clientX-rc.left,e.clientY-rc.top,d._zc);
+  const P=FX.unproject(C.cam,e.clientX-rc.left-(C.ox||0),e.clientY-rc.top-(C.oy||0),d._zc);
   p.x=+(P.x/sc).toFixed(4);p.y=+(P.y/sc).toFixed(4);p.z=+(P.z/sc).toFixed(4);
 }
 function build(p){
@@ -182,6 +184,7 @@ function loop(){
   C.list.forEach(p=>{
     const d=C.els[p.id];if(!d)return;
     const im=d.querySelector('img'),ctr=FX.project(c,{x:p.x*sc,y:p.y*sc,z:p.z*sc});
+    ctr.x+=C.ox||0;ctr.y+=C.oy||0;
     if(!(ctr.zc>0.001)){d.style.display='none';return}
     d._zc=ctr.zc;
     if(p.id===C.sel&&zOf(p)<0)hs=[ctr.x,ctr.y];
@@ -204,7 +207,7 @@ function loop(){
       const cx=p.x*sc+ax.x*dx+ay.x*dy,cy=p.y*sc+ax.y*dx+ay.y*dy,cz=p.z*sc+ax.z*dx+ay.z*dy;
       const cs=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([sx,sy])=>FX.project(c,{x:cx+ax.x*hw*sx+ay.x*hh*sy,y:cy+ax.y*hw*sx+ay.y*hh*sy,z:cz+ax.z*hw*sx+ay.z*hh*sy}));
       if(cs.some(q=>!(q.zc>0.001))){d.style.display='none';return}
-      const quad=cs.map(q=>[q.x,q.y]);
+      const quad=cs.map(q=>[q.x+(C.ox||0),q.y+(C.oy||0)]);
       let area=0;for(let i=0;i<4;i++){const a=quad[i],b=quad[(i+1)%4];area+=a[0]*b[1]-b[0]*a[1]}
       const wi=100,hi=100*asp,Hm=Math.abs(area)>4?homog([[0,0],[wi,0],[wi,hi],[0,hi]],quad):null;
       if(!Hm){d.style.display='none';return}
