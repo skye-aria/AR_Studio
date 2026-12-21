@@ -8,7 +8,11 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;z-index:2;--poster-co
 .bar{position:fixed;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:5;flex-wrap:wrap;padding:0 12px}
 .bar button{border-radius:999px;padding:13px 20px;font-weight:700;background:var(--ac);color:var(--acx);border:0;box-shadow:0 2px 10px #0004}
 .bar button.alt{background:var(--card);color:var(--tx)}
-#msg{position:fixed;top:calc(12px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;font-size:13px;pointer-events:none;color:var(--mut)}
+#msg{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);text-align:center;z-index:6;font-size:13px;pointer-events:none;color:#fff;background:rgba(0,0,0,.55);padding:7px 16px;border-radius:999px;box-shadow:0 2px 10px #0004;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msg:empty{display:none}
+#gesture{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;color:#fff;background:rgba(0,0,0,.45);padding:7px 16px;border-radius:999px;font-size:13px;white-space:nowrap;box-shadow:0 2px 10px #0004;opacity:0;transition:opacity .6s}
+#gesture.show{opacity:1}
+body.cam #gesture{bottom:calc(146px + env(safe-area-inset-bottom))}
 #shot{position:fixed;inset:0;background:#000d;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;padding:16px}
 #shot img{max-width:92%;max-height:70%;border-radius:10px}
 </style></head><body>
@@ -22,6 +26,7 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;z-index:2;--poster-co
 <canvas id="wf" style="position:fixed;z-index:4"></canvas>
 <select id="asel" style="display:none;position:fixed;top:calc(44px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;padding:8px 12px;border-radius:999px;border:0;background:var(--card);color:var(--tx);font:inherit;box-shadow:0 2px 10px #0004"></select>
 <div id="msg">載入模型中…</div>
+<div id="gesture">單指：旋轉　雙指：移動、縮放</div>
 <div id="sz" style="display:none;position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:5;align-items:center;gap:10px;background:#0008;color:#fff;border-radius:999px;padding:8px 16px"><span>大小</span><input type="range" id="zs" min="3" max="150" value="30" style="flex:1;accent-color:#fff"></div>
 <div class="bar">
   <button id="cam">鏡頭拍照模式</button>
@@ -42,6 +47,10 @@ const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
 const key=new URLSearchParams(location.search).get('m');
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${CFG.BUCKET}/${k}`;
 const mv=$('mv');
+let gestureTimer=null;
+function showGesture(){const g=$('gesture');g.classList.add('show');clearTimeout(gestureTimer);gestureTimer=setTimeout(()=>g.classList.remove('show'),4000)}
+function hideGesture(){clearTimeout(gestureTimer);$('gesture').classList.remove('show')}
+mv.addEventListener('pointerdown',hideGesture);
 mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation()},true);let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,wx:'none',wxd:100,wxs:100},stream=null,modelH=0;
 function effScale(){const mh=modelH||st.mh||0;return (st.ah>0&&mh>0)?(st.ah/100)/mh:st.s/100}
 function apply(){
@@ -69,7 +78,7 @@ function animInit(){
   }
 }
 mv.addEventListener('load',async()=>{animInit();
-  try{mv.setAttribute('scale','1 1 1');await mv.updateComplete;const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;apply()}catch(e){apply()}$('msg').textContent='';if(!mv.canActivateAR)$('ar').style.display='none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none'});
+  try{mv.setAttribute('scale','1 1 1');await mv.updateComplete;const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;apply()}catch(e){apply()}$('msg').textContent='';showGesture();if(!mv.canActivateAR)$('ar').style.display='none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none'});
 mv.addEventListener('error',()=>{$('msg').textContent='模型載入失敗'});
 mv.addEventListener('ar-status',e=>{
   const s=e.detail&&e.detail.status,on=(s==='session-started'||s==='object-placed');
@@ -98,12 +107,14 @@ $('cam').onclick=async()=>{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
     $('vid').srcObject=stream;$('vid').style.display='block';apply();$('zs').value=30;{const r=FX.r0();if(r){mv.maxCameraOrbit=`Infinity 180deg ${r*20}m`;mv.minCameraOrbit=`-Infinity 0deg ${r*0.3}m`;zoomTo(r*100/30)}}
     $('cam').style.display=$('ar').style.display=$('ar2').style.display='none';$('snap').style.display=$('stop').style.display='inline-block';$('sz').style.display='flex';
-    $('msg').textContent='用下方滑桿調整大小,拖動可旋轉,再按拍照';
+    document.body.classList.add('cam');
+    $('msg').textContent='用下方滑桿調整大小,拖動可旋轉,再按拍照';showGesture();
   }catch(e){$('msg').textContent='未能開啟鏡頭,請允許鏡頭權限(需用 https 開啟)'}
 };
 function stopCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('vid').style.display='none';apply();mv.maxCameraOrbit='Infinity 180deg auto';mv.minCameraOrbit='-Infinity 0deg auto';if(FX.r0())zoomTo(FX.r0());
   $('cam').style.display='inline-block';$('ar').style.display=mv.canActivateAR?'inline-block':'none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none';
+  document.body.classList.remove('cam');hideGesture();
   $('snap').style.display=$('stop').style.display='none';$('sz').style.display='none';$('msg').textContent='';
 }
 $('stop').onclick=stopCam;

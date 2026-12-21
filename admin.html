@@ -29,6 +29,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div id="drop">點擊選擇 .glb 檔案(約 15 MB 內)</div>
   <input type="file" id="file" accept=".glb" hidden>
   <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
+  <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放</div>
   <div class="msg" id="fname"></div>
   <div id="chk"></div>
  </div>
