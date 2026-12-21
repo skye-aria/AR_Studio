@@ -29,7 +29,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div id="drop">點擊選擇 .glb 檔案(約 15 MB 內)</div>
   <input type="file" id="file" accept=".glb" hidden>
   <div id="stage"><div class="lay" id="lb"></div><canvas id="wb"></canvas><model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" min-camera-orbit="-Infinity 0deg 8%" max-camera-orbit="Infinity 180deg 6000%"></model-viewer><div class="lay" id="lf"></div><canvas id="wf"></canvas></div>
-  <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放</div>
+  <div class="msg" style="text-align:center;margin:6px 0 0">單指：旋轉　雙指：移動、縮放　雙擊：回中(預覽大小與客戶頁一致)</div>
   <div class="msg" id="fname"></div>
   <div id="chk"></div>
  </div>
@@ -37,7 +37,10 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 </section>
 <section style="display:grid;gap:16px;align-content:start">
  <div class="card"><b>編輯</b>
-  <div class="row"><label>大小</label><input type="range" id="s" min="10" max="300"><output id="so"></output></div>
+  <div class="row" id="srow"><label>大小%</label><input type="range" id="s" min="10" max="300"><output id="so"></output></div>
+  <div class="row"><label>目標高度(cm)</label><input type="number" id="ah" min="1" max="500" placeholder="自動" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></div>
+  <div class="msg" style="margin:0">「目標高度」= AR 裡的真實高度,填了以 cm 為準,「大小%」即停用不生效;留空則 AR 真實大小 = 原始尺寸 × 大小%。預覽會自動取景,管理頁與客戶頁看到的模型大小一致,不代表 AR 真實尺寸;客戶頁「大小」滑桿只改觀看距離,不改 AR 尺寸。</div>
+  <div class="msg" id="dim" style="margin:0"></div>
   <div class="row"><label>左右轉</label><input type="range" id="yw" min="0" max="359"><output id="ywo"></output><button class="rot90" data-rot="yw">+90°</button></div>
   <div class="row"><label>前後傾</label><input type="range" id="r" min="0" max="359"><output id="ro"></output><button class="rot90" data-rot="r">+90°</button></div>
   <div class="row"><label>左右倒</label><input type="range" id="rl" min="0" max="359"><output id="rlo"></output><button class="rot90" data-rot="rl">+90°</button></div>
@@ -47,9 +50,6 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div class="row"><label>背景</label><div id="bgs" class="row" style="margin:0"></div></div>
   <div class="row"><label>自動旋轉</label><input type="checkbox" id="a"></div>
   <div class="row"><label>AR 固定尺寸</label><input type="checkbox" id="p"></div>
-  <div class="row"><label>目標高度(cm)</label><input type="number" id="ah" min="1" max="500" placeholder="自動" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></div>
-  <div class="msg" style="margin:0">填了目標高度,預覽與 AR 會以 cm 為準(大小% 暫不生效);留空則用大小%</div>
-  <div class="msg" id="dim" style="margin:0"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
   <div class="row" id="acrow" style="display:none"><label>客戶切換動作</label><input type="checkbox" id="ac"><span class="msg" style="margin:0">勾選後,客戶頁可自行選擇動作</span></div>
   <div class="row" style="flex-wrap:wrap"><label>iPhone AR 檔</label><button id="usbtn" style="padding:6px 12px">上載 .usdz</button><button id="usdel" style="padding:6px 12px;display:none">移除</button><input type="file" id="usfile" accept=".usdz" hidden><span class="msg" id="usmsg" style="margin:0"></span></div>
@@ -97,12 +97,43 @@ const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${B}/${k}`;
 const BGS=['#f4f4f2','#16181d','#dbe7ff','#ffe6d2','#d9f2e3'];
 const DEF={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,am:'',ac:0,us:0,wx:'none',wxd:100,wxs:100};
-const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={},modelH=0;
+const newSt=()=>({...DEF,sp:[]});let st=newSt(),cur=null,pending=null,localUrl=null,sizes={},modelH=0,frameR=0,prevScale=0,rawDims=null;
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const mv=$('mv');
-mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation()},true);
-function resetCam(){try{mv.fieldOfView='auto';mv.cameraOrbit='auto auto auto';mv.cameraTarget='auto auto auto';if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}catch(e){}}
-mv.addEventListener('load',resetCam);
+mv.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();frameCam()},true);
+// 與客戶頁共用同一取景公式(FX.frameRadius:以縮放後高度為準,預設佔畫面高 85%,
+// 不用容器寬高比),所以管理預覽與客戶頁預設顯示大小一致。之前管理頁用
+// model-viewer 自動取景(auto),容器比例不同、改大小% 時預覽直接變大變小,
+// 與客戶頁重新取景的結果衝突。
+function resetFrameState(){frameR=0;prevScale=0;rawDims=null;try{mv.fieldOfView='auto';mv.cameraOrbit='auto auto auto';mv.cameraTarget='auto auto auto'}catch(e){}}
+function setOrbitLimits(){
+  if(frameR>0){mv.minCameraOrbit=`-Infinity 0deg ${frameR*0.08}m`;mv.maxCameraOrbit=`Infinity 180deg ${frameR*40}m`}
+  else{mv.minCameraOrbit='-Infinity 0deg 8%';mv.maxCameraOrbit='Infinity 180deg 6000%'}
+}
+function frameCam(){
+  try{
+    if(!(frameR>0))return;
+    const o=mv.getCameraOrbit();
+    mv.fieldOfView='auto';mv.cameraTarget='auto auto auto';mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR}m`;
+    if(mv.jumpCameraToGoal)mv.jumpCameraToGoal();
+  }catch(e){}
+}
+// 轉屏/視窗改變時垂直視角可能改變:重算 frameR 並等比調整距離,保持高度比例不變
+let reframeT=null;
+addEventListener('resize',()=>{
+  clearTimeout(reframeT);
+  reframeT=setTimeout(()=>{
+    if(!(frameR>0)||!mv.src)return;
+    try{
+      const nf=FX.frameRadius(mv.getDimensions(),mv.getFieldOfView());
+      if(nf>0&&Math.abs(nf-frameR)/frameR>0.01){
+        const o=mv.getCameraOrbit(),ratio=nf/frameR;frameR=nf;if(FX.setR0)FX.setR0(frameR);
+        setOrbitLimits();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${o.radius*ratio}m`;
+        if(mv.jumpCameraToGoal)mv.jumpCameraToGoal();
+      }
+    }catch(e){}
+  },150);
+});
 
 sb.auth.getSession().then(({data})=>{if(!data.session)location.replace('index.html');else{loadList();loadLib()}});
 $('out').onclick=async()=>{await sb.auth.signOut();location.replace('index.html')};
@@ -253,24 +284,50 @@ async function checkUrl(url,sizeBytes){
 async function showDim(){
   if(!mv.src)return;
   try{
-    mv.setAttribute('scale','1 1 1');await mv.updateComplete;
-    const d=mv.getDimensions();if(d&&d.y>0)modelH=d.y;sync();resetCam();
-    const h=d.y*100,w=Math.max(d.x,d.z)*100,fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
-    let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w);
-    if(h<3||h>300)t+='。這個尺寸在 AR 裡會太小或太大,建議填寫上面的「AR 高度」';
-    $('dim').textContent=t;
+    // 不要切 scale=1 量尺寸(framing 會跟實際尺寸脫節):以目前縮放反推原始尺寸
+    await mv.updateComplete;await new Promise(r=>requestAnimationFrame(r));
+    let d=mv.getDimensions();const sc0=effScale();
+    if(d&&d.y>0&&sc0>0){rawDims={x:d.x/sc0,y:d.y/sc0,z:d.z/sc0};if(!(modelH>0))modelH=rawDims.y}
+    sync();await mv.updateComplete;await new Promise(r=>requestAnimationFrame(r));
+    d=mv.getDimensions();
+    if(d&&d.y>0){
+      frameR=FX.frameRadius(d,mv.getFieldOfView());
+      if(frameR>0&&FX.setR0)FX.setR0(frameR);
+      setOrbitLimits();frameCam();
+    }
+    updateDim();
   }catch(e){sync()}
+}
+function updateDim(){
+  if(!rawDims||!(rawDims.y>0))return;
+  const fm=n=>n>=100?(n/100).toFixed(2)+' m':n.toFixed(1)+' cm';
+  const h=rawDims.y*100,w=Math.max(rawDims.x,rawDims.z)*100;
+  const arH=st.ah>0?st.ah:h*(st.s||100)/100;
+  let t='模型原始尺寸:高 '+fm(h)+'、闊 '+fm(w)+';AR 真實高度約 '+fm(arH)+(st.ah>0?'(目標高度)':'(原始 × 大小%)');
+  if(arH<3||arH>300)t+='。這個高度在 AR 裡會太小或太大,建議填寫「目標高度(cm)」';
+  $('dim').textContent=t;
 }
 mv.addEventListener('load',()=>setTimeout(showDim,300));
 $('a').onchange=()=>{st.a=$('a').checked?1:0;sync()};
 $('p').onchange=()=>{st.p=$('p').checked?1:0;sync()};
 function setUI(){usUI();$('ac').checked=!!st.ac;$('ah').value=st.ah||'';$('wx').value=st.wx||'none';$('wxd').value=st.wxd||100;$('wxs').value=st.wxs||100;['s','r','yw','rl','e','h'].forEach(k=>$(k).value=st[k]||0);$('a').checked=!!st.a;$('p').checked=!!st.p}
 function sync(){
-  $('so').textContent=st.s+'%';$('ro').textContent=(st.r||0)+'°';$('ywo').textContent=(st.yw||0)+'°';$('rlo').textContent=(st.rl||0)+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);$('wxdo').textContent=(st.wxd||100)+'%';$('wxso').textContent=(st.wxs||100)+'%';
+  $('so').textContent=st.s+'%';
+  // 填了目標高度,大小% 不生效:停用滑桿,避免兩者打架
+  $('s').disabled=st.ah>0;$('srow').style.opacity=st.ah>0?0.45:1;
+  $('s').title=st.ah>0?'已填目標高度,大小% 不生效':'';$('ro').textContent=(st.r||0)+'°';$('ywo').textContent=(st.yw||0)+'°';$('rlo').textContent=(st.rl||0)+'°';$('eo').textContent=(st.e/10).toFixed(1);$('ho').textContent=(st.h/10).toFixed(1);$('wxdo').textContent=(st.wxd||100)+'%';$('wxso').textContent=(st.wxs||100)+'%';
   if(window.WX)WX.set(st);
   [...$('bgs').children].forEach((b,i)=>b.classList.toggle('on',i===st.b));
   const sc=effScale();
   mv.setAttribute('scale',`${sc} ${sc} ${sc}`);mv.setAttribute('orientation',`${st.rl||0}deg ${st.r||0}deg ${st.yw||0}deg`);
+  // 縮放改變(改大小%/目標高度)時等比調整鏡頭距離,預覽顯示大小保持不變,
+  // 與客戶頁重新取景一致;改的是 AR 真實尺寸,不是預覽大小
+  if(frameR>0&&prevScale>0&&sc>0&&Math.abs(sc-prevScale)/prevScale>0.001&&mv.src){
+    const ratio=sc/prevScale;frameR*=ratio;if(FX.setR0)FX.setR0(frameR);setOrbitLimits();
+    try{const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${o.radius*ratio}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}catch(e){}
+  }
+  if(sc>0)prevScale=sc;
+  updateDim();
   mv.setAttribute('exposure',st.e/10);mv.setAttribute('shadow-intensity',st.h/10);
   $('stage').style.backgroundColor=BGS[st.b];
   st.a?mv.setAttribute('auto-rotate',''):mv.removeAttribute('auto-rotate');
@@ -280,7 +337,7 @@ WX.init($('wb'),$('wf'));setUI();sync();
 $('drop').onclick=()=>$('file').click();
 function newModel(){
   pending=null;cur=null;st=newSt();sel=null;setUI();sync();renderFx();drawSps();
-  $('file').value='';mv.style.display='none';mv.removeAttribute('src');mv.src=null;$('drop').style.display='block';
+  $('file').value='';resetFrameState();mv.style.display='none';mv.removeAttribute('src');mv.src=null;$('drop').style.display='block';
   $('fname').textContent='';$('chk').style.display='none';modelH=0;$('save').disabled=true;$('qrw').style.display='none';$('gm').textContent='';
 }
 $('nw').onclick=()=>{newModel();window.scrollTo(0,0)};
@@ -290,7 +347,7 @@ $('file').onchange=()=>{
   if(f.size>50*1024*1024){$('fname').textContent='檔案太大(上限 50 MB,建議 15 MB 內)';return}
   pending=f;cur=null;st=newSt();setUI();$('file').value='';
   if(localUrl)URL.revokeObjectURL(localUrl);localUrl=URL.createObjectURL(f);
-  resetCam();mv.src=localUrl;sel=null;renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
+  resetFrameState();mv.src=localUrl;sel=null;renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
   $('fname').textContent=f.name+'('+fmt(f.size)+',未儲存)';$('save').disabled=false;$('qrw').style.display='none';modelH=0;sync();checkFile(f);
 };
 
@@ -399,7 +456,7 @@ async function loadList(){
 async function edit(key){
   pending=null;cur=key;st=newSt();
   try{const r=await fetch(pub(key+'.json')+'?t='+Date.now());if(r.ok)st={...newSt(),...await r.json()}}catch(e){}
-  if(!Array.isArray(st.sp))st.sp=[];sel=null;setUI();resetCam();mv.src=pub(key);renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
+  if(!Array.isArray(st.sp))st.sp=[];sel=null;setUI();resetFrameState();mv.src=pub(key);renderFx();drawSps();mv.style.display='block';$('drop').style.display='none';
   $('fname').textContent=key.replace(/^[a-z0-9]{1,6}-/,'')+(sizes[key]?'('+fmt(sizes[key])+')':'');$('save').disabled=false;modelH=st.mh||0;sync();drawQR();window.scrollTo(0,0);checkUrl(pub(key),sizes[key]);
 }
 async function del(key){

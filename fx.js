@@ -80,6 +80,16 @@ const FX=window.FX={
     requestAnimationFrame(loop);
   },
   r0(){return C&&C.r0},
+  // 統一取景公式(管理頁與客戶頁共用):以縮放後模型高度為準,預設佔畫面高度 85%。
+  // 公式不使用容器寬高比,只用垂直視角換算,所以管理頁(橫向預覽框)與客戶頁
+  // (直向全屏)看到的模型高度比例一致。闊/深以 0.8 倍作下限,避免太闊的模型
+  // 完全超出畫面;太闊的模型左右可能超出,可用大小滑桿縮細。
+  frameRadius(d,fov){
+    if(!d)return 0;
+    const eff=Math.max(d.y||0,(d.x||0)*0.8,(d.z||0)*0.8);
+    const tan=Math.tan(((fov>0?fov:45)*Math.PI/180)/2);
+    return (eff>0&&tan>0)?eff/(2*0.85*tan):0;
+  },
   // 客戶頁以縮放後尺寸算出的 framing 半徑覆寫擷取到的 r0(擷取時機可能在 scale 未定時)
   setR0(r){if(C&&r>0)C.r0=r},
   // 拍照模式模型畫布平移時,特效圖片投影同步偏移(px),保持與模型相對位置;預覽/管理頁為 0

@@ -25,7 +25,7 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;z-index:2;--poster-co
 <select id="asel" style="display:none;position:fixed;top:calc(44px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;padding:8px 12px;border-radius:999px;border:0;background:var(--card);color:var(--tx);font:inherit;box-shadow:0 2px 10px #0004"></select>
 <div id="msg">載入模型中…</div>
 <div id="gesture">單指：旋轉　雙指：移動、縮放　雙擊：回中</div>
-<div id="sz" style="display:none;position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:5;align-items:center;gap:10px;background:#0008;color:#fff;border-radius:999px;padding:8px 16px"><span>大小</span><input type="range" id="zs" min="2" max="150" value="30" style="flex:1;accent-color:#fff"></div>
+<div id="sz" style="display:flex;position:fixed;left:16px;right:16px;max-width:440px;margin:0 auto;bottom:calc(150px + env(safe-area-inset-bottom));z-index:5;align-items:center;gap:10px;background:#0008;color:#fff;border-radius:999px;padding:8px 16px"><span>大小</span><input type="range" id="zs" min="2" max="300" value="100" style="flex:1;accent-color:#fff"><span id="zso" style="min-width:44px;text-align:right">100%</span></div>
 <div class="bar">
   <button id="cam">鏡頭拍照模式</button>
   <button id="ar" class="alt">AR 地面擺放</button>
@@ -46,13 +46,21 @@ const key=new URLSearchParams(location.search).get('m');
 const pub=k=>`${CFG.SUPABASE_URL}/storage/v1/object/public/${CFG.BUCKET}/${k}`;
 const mv=$('mv');
 function positionGesture(){
+  // 大小滑桿常駐(預覽與拍照模式都有):滑桿在按鈕列上方,手勢提示再在滑桿上方,
+  // 按按鈕列實際高度計算(預覽按鈕換行兩行、拍照模式一行),永遠不重疊。
   const bar=document.querySelector('.bar'),sz=$('sz');
-  let b=22+(bar?bar.offsetHeight:0)+10;
-  if(document.body.classList.contains('cam')&&sz&&sz.style.display!=='none')b=Math.max(b,86+sz.offsetHeight+10);
-  $('gesture').style.bottom=`calc(${b}px + env(safe-area-inset-bottom))`;
+  const szB=22+(bar?bar.offsetHeight:0)+10;
+  sz.style.bottom=`calc(${szB}px + env(safe-area-inset-bottom))`;
+  $('gesture').style.bottom=`calc(${szB+sz.offsetHeight+10}px + env(safe-area-inset-bottom))`;
 }
 addEventListener('resize',positionGesture);addEventListener('orientationchange',()=>setTimeout(positionGesture,100));requestAnimationFrame(positionGesture);
 let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,wx:'none',wxd:100,wxs:100},stream=null,modelH=0,homeTarget=null,frameR=0,curScale=0,scaleOverride=0;
+// 大小滑桿:數值 = 相對預設取景的顯示大小%(100 = 預設,模型高約佔畫面 85%);
+// 鏡頭距離 = frameR*100/數值。預覽預設 100,拍照模式預設 30(模型細一點方便構圖),
+// 兩個模式各自記住上次數值;滑桿只改觀看距離,不改 AR 真實尺寸。
+let previewVal=100,cameraVal=30,sliderActive=false,arActive=false;
+const curVal=()=>stream?cameraVal:previewVal;
+function setSlider(v){v=Math.max(2,Math.min(300,Math.round(v)));$('zs').value=v;$('zso').textContent=v+'%';if(stream)cameraVal=v;else previewVal=v;return v}
 // 拍照模式畫面偏移(px):model-viewer 內置 pan 移動 cameraTarget,範圍受模型尺寸/鏡頭距離限制,
 // 細模型拉不到畫面下方。改為整塊畫布 CSS 平移,模型中心可去到畫面任何位置(邊緣為止),
 // 與模型大小無關。FX 圖片經 FX.setOffset 同步偏移;拍照合成時把模型圖畫在偏移位置。
@@ -66,10 +74,11 @@ function applyOffset(){
 addEventListener('resize',applyOffset);
 function recenter(){
   camOff={x:0,y:0};applyOffset();
+  setSlider(stream?30:100);
   try{
     const o=mv.getCameraOrbit();
     let base=frameR||FX.r0()||o.radius;
-    const R=stream?base*100/Math.max(2,+$('zs').value||30):base;
+    const R=base*100/curVal();
     if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
     mv.fieldOfView='auto';
     mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${R}m`;
@@ -160,24 +169,27 @@ mv.addEventListener('load',async()=>{animInit();
       dd=mv.getDimensions();
     }
     homeTarget=mv.getCameraTarget();
-    const md=dd?Math.max(dd.x,dd.y,dd.z):0;
-    if(md>0){frameR=md/(2*Math.tan((mv.getFieldOfView()||45)*Math.PI/360))*1.15;if(FX.setR0)FX.setR0(frameR)}
+    // 與管理頁共用同一取景公式(以縮放後高度為準),兩邊預設顯示大小一致
+    if(dd){frameR=FX.frameRadius(dd,mv.getFieldOfView());if(frameR>0&&FX.setR0)FX.setR0(frameR)}
     setOrbitLimits(!!stream);
     if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
     mv.fieldOfView='auto';
-    if(frameR>0&&!stream){const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}
+    if(frameR>0&&!stream){const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR*100/previewVal}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}
   }catch(e){apply()}$('msg').textContent='';if(!mv.canActivateAR)$('ar').style.display='none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none';requestAnimationFrame(positionGesture)});
 mv.addEventListener('error',()=>{$('msg').textContent='模型載入失敗'});
 mv.addEventListener('ar-status',e=>{
   const s=e.detail&&e.detail.status,on=(s==='session-started'||s==='object-placed');
+  arActive=on;
   FX.pause(on);WX.pause(on);$('lb').style.display=$('lf').style.display=on?'none':'';
   if(s==='not-presenting'||s==='failed'){restoreAfterAR();if(s==='failed')$('msg').textContent='AR 未能開啟,請試「開不到？試 Google AR」'}
 });
 function restoreAfterAR(){
+  arActive=false;
   apply();setOrbitLimits(!!stream);
   FX.pause(false);WX.pause(false);$('lb').style.display=$('lf').style.display='';
   $('gesture').style.visibility='';document.querySelector('.bar').style.visibility='';
-  if(frameR>0&&!stream){const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}
+  if(frameR>0&&!stream){const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${frameR*100/previewVal}m`;if(mv.jumpCameraToGoal)mv.jumpCameraToGoal()}
+  requestAnimationFrame(positionGesture);
 }
 async function prepAR(){
   // 入 AR 前清走所有拍照模式狀態:CSS 平移、disable-pan、天氣/FX overlay 都不可帶入系統 AR
@@ -226,13 +238,13 @@ $('ar').onclick=async()=>{
 $('cam').onclick=async()=>{
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    $('vid').srcObject=stream;$('vid').style.display='block';apply();$('zs').value=30;
+    $('vid').srcObject=stream;$('vid').style.display='block';apply();setSlider(cameraVal);
     // 停用內置 pan(範圍受限),移動改用自訂畫面偏移;touch-action none 避免瀏覽器截走垂直手勢
     mv.setAttribute('disable-pan','');mv.setAttribute('touch-action','none');
     camOff={x:0,y:0};applyOffset();
     if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
-    {const r=frameR||FX.r0();setOrbitLimits(true);if(r)zoomTo(r*100/30)}
-    $('cam').style.display=$('ar').style.display=$('ar2').style.display='none';$('snap').style.display=$('stop').style.display='inline-block';$('sz').style.display='flex';
+    {const r=frameR||FX.r0();setOrbitLimits(true);if(r)zoomTo(r*100/cameraVal)}
+    $('cam').style.display=$('ar').style.display=$('ar2').style.display='none';$('snap').style.display=$('stop').style.display='inline-block';
     document.body.classList.add('cam');
     $('msg').textContent='用下方滑桿調整大小,拖動可旋轉,再按拍照';requestAnimationFrame(positionGesture);
   }catch(e){$('msg').textContent='未能開啟鏡頭,請允許鏡頭權限(需用 https 開啟)'}
@@ -242,17 +254,40 @@ function stopCam(){
   mv.removeAttribute('disable-pan');mv.setAttribute('touch-action','pan-y');
   camOff={x:0,y:0};applyOffset();
   if(homeTarget)mv.cameraTarget=`${homeTarget.x}m ${homeTarget.y}m ${homeTarget.z}m`;
-  setOrbitLimits(false);{const r=frameR||FX.r0();if(r)zoomTo(r)}
+  setOrbitLimits(false);setSlider(previewVal);{const r=frameR||FX.r0();if(r)zoomTo(r*100/previewVal)}
   $('cam').style.display='inline-block';$('ar').style.display=mv.canActivateAR?'inline-block':'none';$('ar2').style.display=(mv.canActivateAR&&/Android/i.test(navigator.userAgent))?'inline-block':'none';
   document.body.classList.remove('cam');
-  $('snap').style.display=$('stop').style.display='none';$('sz').style.display='none';$('msg').textContent='';requestAnimationFrame(positionGesture);
+  $('snap').style.display=$('stop').style.display='none';$('msg').textContent='';requestAnimationFrame(positionGesture);
 }
 $('stop').onclick=stopCam;
 function zoomTo(R){
   const o=mv.getCameraOrbit();mv.cameraOrbit=`${o.theta}rad ${o.phi}rad ${R}m`;
   if(mv.jumpCameraToGoal)mv.jumpCameraToGoal();
 }
-$('zs').oninput=()=>{const r=frameR||FX.r0();if(r)zoomTo(r*100/Math.max(2,+$('zs').value))};
+$('zs').oninput=()=>{const v=setSlider(+$('zs').value),r=frameR||FX.r0();if(r)zoomTo(r*100/v)};
+$('zs').addEventListener('pointerdown',()=>sliderActive=true);
+addEventListener('pointerup',()=>sliderActive=false);
+// 雙指捏合縮放時,滑桿跟著鏡頭距離同步,兩邊數值一致
+mv.addEventListener('camera-change',()=>{
+  if(sliderActive||arActive||!(frameR>0))return;
+  try{const rad=mv.getCameraOrbit().radius;if(rad>0)setSlider(100*frameR/rad)}catch(e){}
+});
+// 轉屏/視窗大小改變時垂直視角可能改變:按新視角重算 frameR 並等比調整鏡頭距離,
+// 保持模型高度佔畫面比例與滑桿數值不變(與管理頁同一做法)
+let reframeT=null;
+addEventListener('resize',()=>{
+  clearTimeout(reframeT);
+  reframeT=setTimeout(()=>{
+    if(arActive||!(frameR>0))return;
+    try{
+      const dd=mv.getDimensions(),nf=FX.frameRadius(dd,mv.getFieldOfView());
+      if(nf>0&&Math.abs(nf-frameR)/frameR>0.01){
+        const o=mv.getCameraOrbit(),ratio=nf/frameR;frameR=nf;if(FX.setR0)FX.setR0(frameR);
+        setOrbitLimits(!!stream);zoomTo(o.radius*ratio);
+      }
+    }catch(e){}
+  },150);
+});
 $('snap').onclick=async()=>{
   const v=$('vid'),dpr=window.devicePixelRatio||1,W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr);
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
