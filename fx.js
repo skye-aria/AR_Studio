@@ -168,64 +168,6 @@ const FX=window.FX={
     }catch(e){}
     return stats;
   },
-  // 上載時補 emissive 貼圖槽:model-viewer 的 Material.emissiveTexture 在 GLB
-  // 本身沒有 emissiveTexture 時是 null,applyUnlit 就只能壓平光影、不是真原色。
-  // 這裡在 GLB JSON 內為每個有 baseColor 貼圖、無 emissive 貼圖的材質補上
-  // emissiveTexture(指向同一張貼圖)並確保 emissiveFactor=[0,0,0](預設不發光,
-  // 外觀不變),開原色時 applyUnlit 才有槽可用。原本已有非零 emissiveFactor
-  // 的材質跳過,不覆蓋、不加槽,以免改變原貌。BIN chunk 原封不動。
-  // 解析失敗或無需修改時回傳原 buffer、added=0,絕不 throw 令上載失敗。
-  addEmissiveSlots(arrayBuffer){
-    try{
-      if(!arrayBuffer||typeof arrayBuffer.byteLength!=='number'||arrayBuffer.byteLength<20)
-        return{buffer:arrayBuffer,added:0};
-      const dv=new DataView(arrayBuffer);
-      if(dv.getUint32(0,true)!==0x46546C67)return{buffer:arrayBuffer,added:0}; // 'glTF'
-      if(dv.getUint32(4,true)!==2)return{buffer:arrayBuffer,added:0};
-      if(dv.getUint32(8,true)!==arrayBuffer.byteLength)return{buffer:arrayBuffer,added:0};
-      const jsonLen=dv.getUint32(12,true);
-      if(dv.getUint32(16,true)!==0x4E4F534A)return{buffer:arrayBuffer,added:0}; // 'JSON'
-      if(20+jsonLen>arrayBuffer.byteLength)return{buffer:arrayBuffer,added:0};
-      const jsonText=new TextDecoder('utf-8').decode(new Uint8Array(arrayBuffer,20,jsonLen));
-      const gltf=JSON.parse(jsonText);
-      if(!gltf||!Array.isArray(gltf.materials))return{buffer:arrayBuffer,added:0};
-      let added=0;
-      gltf.materials.forEach(m=>{
-        if(!m||typeof m!=='object')return;
-        const pbr=m.pbrMetallicRoughness;
-        const base=pbr&&pbr.baseColorTexture;
-        if(!base||!Number.isInteger(base.index)||base.index<0)return;
-        if(m.emissiveTexture)return;
-        const ef=m.emissiveFactor;
-        if(ef!=null){
-          if(!Array.isArray(ef)||ef.length!==3||ef.some(v=>typeof v!=='number'||v!==0))return;
-        }
-        const slot={index:base.index};
-        if(base.texCoord!=null)slot.texCoord=base.texCoord;
-        m.emissiveTexture=slot;
-        m.emissiveFactor=[0,0,0];
-        added++;
-      });
-      if(!added)return{buffer:arrayBuffer,added:0};
-      const jsonBytes=new TextEncoder().encode(JSON.stringify(gltf));
-      const paddedLen=Math.ceil(jsonBytes.length/4)*4;
-      const restStart=20+jsonLen; // BIN chunk 及其後所有 bytes 原封不動
-      const restLen=arrayBuffer.byteLength-restStart;
-      const out=new ArrayBuffer(12+8+paddedLen+restLen);
-      const outBytes=new Uint8Array(out);
-      outBytes.set(new Uint8Array(arrayBuffer,0,12),0);
-      const odv=new DataView(out);
-      odv.setUint32(8,out.byteLength,true);
-      odv.setUint32(12,paddedLen,true);
-      odv.setUint32(16,0x4E4F534A,true);
-      outBytes.set(jsonBytes,20);
-      for(let i=20+jsonBytes.length;i<20+paddedLen;i++)outBytes[i]=0x20; // 空格 padding
-      if(restLen>0)outBytes.set(new Uint8Array(arrayBuffer,restStart,restLen),20+paddedLen);
-      return{buffer:out,added};
-    }catch(e){
-      return{buffer:arrayBuffer,added:0};
-    }
-  },
   set(list,url){
     C.list=list||[];C.url=url;C.back.innerHTML='';C.front.innerHTML='';C.els={};
     if(C.handle)C.front.appendChild(C.handle);

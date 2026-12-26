@@ -12,13 +12,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 .row{display:flex;align-items:center;gap:10px;margin:8px 0}.row label{width:90px;flex:none;color:var(--mut);font-size:13px}
 .row input[type=range]{flex:1;min-width:0;accent-color:var(--ac)}.row output{width:44px;text-align:right;font-size:13px}
 .sw{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid var(--bd)}.sw.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
-#qr{width:260px;max-width:100%;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;line-height:0}
-#qr svg{width:100%;height:auto;display:block}
-.qrctl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;text-align:left}
-.qrctl label{font-size:13px;color:var(--mut);display:grid;gap:4px}
-.qrctl select,.qrctl input[type=text]{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
-.qrctl input[type=color]{width:100%;height:38px;padding:2px;border-radius:8px;border:1px solid var(--bd);background:var(--bg)}
-#qrwarn{color:#e8a13a;font-size:13px;min-height:18px}
+#qr{width:200px;height:200px;max-width:100%;background:#fff;border-radius:8px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}
 .item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .item button{padding:5px 10px;font-size:13px}
@@ -59,7 +53,7 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
   <div class="row"><label>陰影</label><input type="range" id="h" min="0" max="20"><output id="ho"></output></div>
   <div class="row"><label>背景</label><div id="bgs" class="row" style="margin:0"></div></div>
   <div class="row"><label>原色顯示</label><input type="checkbox" id="ul"><span class="msg" style="margin:0">VTuber 風格:顏色接近貼圖原色,不受光影洗淡</span></div>
-  <div class="msg" style="margin:0">適合綽貓喵這類角色模型;產品模型想保留真實光影就不要開。預覽與鏡頭拍照會跟隨;系統 AR 地面擺放(WebXR／Scene Viewer／Quick Look)可能不完全跟隨,顏色或有分別。舊模型預設關閉,不受影響。上載時會自動補原色槽,舊模型重新上載一次即可。</div>
+  <div class="msg" style="margin:0">適合綽貓喵這類角色模型;產品模型想保留真實光影就不要開。預覽與鏡頭拍照會跟隨;系統 AR 地面擺放(WebXR／Scene Viewer／Quick Look)可能不完全跟隨,顏色或有分別。舊模型預設關閉,不受影響。</div>
   <div class="row"><label>自動旋轉</label><input type="checkbox" id="a"></div>
   <div class="row"><label>AR 固定尺寸</label><input type="checkbox" id="p"></div>
   <div class="row" id="amrow" style="display:none"><label>動作</label><select id="am" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></select></div>
@@ -92,22 +86,9 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
  <div class="card" style="text-align:center"><b>儲存並生成 QR Code</b><br>
   <button class="pri" id="save" disabled style="margin-top:8px">儲存並生成 QR</button>
   <div class="msg" id="gm"></div>
-  <div id="qrw" style="display:none"><div id="qr"></div>
-   <div class="qrctl">
-    <label>QR 樣式<select id="qrpreset">
-      <option value="classic">經典黑白</option><option value="dots">圓點</option><option value="rounded">圓角</option>
-      <option value="pink">粉紅可愛</option><option value="eclipse">月蝕黑紅</option><option value="neon">綠色霓虹</option>
-      <option value="custom">自訂</option></select></label>
-    <label>形狀<select id="qrshape"><option value="square">方格</option><option value="dots">圓點</option><option value="rounded">圓角</option></select></label>
-    <label>邊框<select id="qrframe"><option value="none">無邊框</option><option value="scan">SCAN ME 底欄</option><option value="ar">掃我看 AR 底欄</option><option value="border">圓角邊框</option></select></label>
-    <label>中心文字/圖示(可留空)<input type="text" id="qrcenter" maxlength="4" placeholder="例如 AR 或 🐱"></label>
-    <label>QR 顏色<input type="color" id="qrfg" value="#111111"></label>
-    <label>背景顏色<input type="color" id="qrbg" value="#ffffff"></label>
-   </div>
-   <div id="qrwarn"></div>
-   <div class="msg" style="margin:0">美化 QR 使用高糾錯等級並保留安靜區;中心文字不要太長。顏色太淺或對比太低會難掃,系統會提醒。印出前請用手機實掃一次。</div>
+  <div id="qrw" style="display:none"><canvas id="qr" width="200" height="200"></canvas>
    <div class="msg" id="lk" style="word-break:break-all"></div>
-   <button id="dl">下載 QR PNG(1024)</button> <button id="cp">複製連結</button> <button id="op">打開客戶頁</button></div>
+   <button id="dl">下載 QR</button> <button id="cp">複製連結</button> <button id="op">打開客戶頁</button></div>
  </div>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -116,7 +97,6 @@ model-viewer{width:100%;height:50vh;min-height:300px;display:none;background:tra
 <script src="config.js"></script>
 <script src="fx.js"></script>
 <script src="weather.js"></script>
-<script src="qr.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY), B=CFG.BUCKET;
@@ -434,84 +414,30 @@ $('file').onchange=()=>{
 };
 
 function viewLink(){return new URL('view.html?m='+encodeURIComponent(cur),location.href).href}
-/* QR 美化:樣式只存這部裝置(localStorage),不入模型設定;矩陣用高糾錯 H,
-   圓點/圓角/中心徽章都保留安靜區與完整定位圖案,確保可掃。 */
-let qrMatrix=null,qrFrameColor='#111111';
-function qrOpts(){return{shape:$('qrshape').value,fg:$('qrfg').value,bg:$('qrbg').value,frame:$('qrframe').value,frameColor:qrFrameColor,centerText:$('qrcenter').value}}
-function renderQRStyle(){
-  if(!qrMatrix||!window.QRStyle)return;
-  $('qr').innerHTML=QRStyle.renderSVG(qrMatrix,qrOpts());
-  const ratio=QRStyle.contrastRatio($('qrfg').value,$('qrbg').value);
-  $('qrwarn').textContent=ratio<2.2?'⚠ 對比太低,很可能掃不到,請用深一點的 QR 顏色或淺一點的背景。':
-    ratio<3.2?'⚠ 對比偏低,光線不好時可能難掃,建議加深 QR 顏色。':'';
-  try{localStorage.setItem('arQrStyle',JSON.stringify({preset:$('qrpreset').value,...qrOpts()}))}catch(e){}
-}
-function applyQrPreset(name){
-  const p=window.QRStyle&&QRStyle.PRESETS[name];if(!p)return;
-  $('qrshape').value=p.shape;$('qrfg').value=p.fg;$('qrbg').value=p.bg;$('qrframe').value=p.frame;qrFrameColor=p.frameColor;
-}
-(function initQrStyle(){
-  let saved=null;try{saved=JSON.parse(localStorage.getItem('arQrStyle')||'null')}catch(e){}
-  if(saved){
-    $('qrpreset').value=saved.preset||'custom';$('qrshape').value=saved.shape||'square';
-    $('qrfg').value=saved.fg||'#111111';$('qrbg').value=saved.bg||'#ffffff';
-    $('qrframe').value=saved.frame||'none';$('qrcenter').value=saved.centerText||'';
-    qrFrameColor=saved.frameColor||saved.fg||'#111111';
-  }
-  $('qrpreset').onchange=()=>{if($('qrpreset').value!=='custom')applyQrPreset($('qrpreset').value);renderQRStyle()};
-  ['qrshape','qrframe','qrcenter'].forEach(id=>$(id).addEventListener('input',()=>{$('qrpreset').value='custom';renderQRStyle()}));
-  ['qrfg','qrbg'].forEach(id=>$(id).addEventListener('input',()=>{$('qrpreset').value='custom';if(id==='qrfg')qrFrameColor=$('qrfg').value;renderQRStyle()}));
-})();
 function drawQR(){
-  const u=viewLink(),q=qrcode(0,'H');q.addData(u);q.make();
-  qrMatrix={n:q.getModuleCount(),isDark:(x,y)=>q.isDark(y,x)};
-  $('lk').textContent=u;$('qrw').style.display='block';renderQRStyle();
+  const u=viewLink(),q=qrcode(0,'M');q.addData(u);q.make();
+  const n=q.getModuleCount(),px=Math.floor(800/(n+8)),c=$('qr');c.width=c.height=px*(n+8);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*px,(y+4)*px,px,px);
+  $('lk').textContent=u;$('qrw').style.display='block';
 }
 $('save').onclick=async()=>{
   const gm=$('gm');gm.className='msg';gm.textContent='儲存中…';$('save').disabled=true;
-  let slotNote='';
   try{
     if(pending){
       const safe=pending.name.replace(/\.glb$/i,'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,40)||'model';
       const key=Math.random().toString(36).slice(2,8)+'-'+safe+'.glb';
-      // 上載前補 emissive 貼圖槽,令「原色顯示」有槽可用(見 fx.js addEmissiveSlots);
-      // 處理失敗就照樣上載原檔,不阻礙儲存。
-      let upFile=pending;
-      try{
-        if(window.FX&&FX.addEmissiveSlots){
-          const r=FX.addEmissiveSlots(await pending.arrayBuffer());
-          if(r&&r.added>0){
-            upFile=new Blob([r.buffer],{type:'model/gltf-binary'});
-            slotNote='(已自動補原色槽 '+r.added+' 個)';
-            console.log('addEmissiveSlots: 已補原色槽',r.added,'個');
-          }
-        }
-      }catch(e){console.warn('addEmissiveSlots 失敗,上載原檔',e);upFile=pending}
-      const {error}=await sb.storage.from(B).upload(key,upFile,{contentType:'model/gltf-binary'});
+      const {error}=await sb.storage.from(B).upload(key,pending,{contentType:'model/gltf-binary'});
       if(error)throw error;cur=key;pending=null;
     }
     if(modelH>0)st.mh=+modelH.toFixed(5);
     const {error:e2}=await sb.storage.from(B).upload(cur+'.json',new Blob([JSON.stringify(st)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
     if(e2)throw e2;
-    usUI();gm.textContent='已儲存!'+slotNote+'用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
+    usUI();gm.textContent='已儲存!用手機掃描 QR 即可。想上載另一個,按右上「＋ 上載新模型」。';drawQR();loadList();
   }catch(e){gm.className='msg err';gm.textContent='失敗:'+(e.message||e)}
   $('save').disabled=false;
 };
-$('dl').onclick=()=>{
-  if(!qrMatrix||!window.QRStyle)return;
-  const svg=QRStyle.renderSVG(qrMatrix,qrOpts());
-  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-  const im=new Image();
-  im.onload=()=>{
-    const W=1024,H=Math.round(1024*im.naturalHeight/im.naturalWidth);
-    const c=document.createElement('canvas');c.width=W;c.height=H;
-    const g=c.getContext('2d');g.fillStyle=$('qrbg').value;g.fillRect(0,0,W,H);g.drawImage(im,0,0,W,H);
-    URL.revokeObjectURL(url);
-    c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ar-qr.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/png');
-  };
-  im.onerror=()=>{URL.revokeObjectURL(url);$('gm').textContent='QR 下載失敗,請再試一次'};
-  im.src=url;
-};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=$('qr').toDataURL('image/png');a.download='ar-qr.png';a.click()};
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('gm').textContent='連結已複製'}catch(e){}};
 $('op').onclick=()=>window.open(viewLink(),'_blank');
 
