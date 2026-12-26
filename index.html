@@ -1,13 +1,45 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>管理員登入</title>
-<link rel="stylesheet" href="style.css"></head>
-<body style="display:grid;place-items:center;min-height:100vh">
-<div class="card" style="width:min(360px,92vw)">
-<h2 style="margin:0 0 8px">AR Studio 管理員登入</h2>
-<input type="email" id="em" placeholder="電郵" autocomplete="username">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>小黑黑 AR Studio 管理員登入</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* 小黑黑工具箱風格：偏紅紫，只改色彩不加 3D 背景 */
+body{display:grid;place-items:center;min-height:100vh;padding:24px 0 16px;
+background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(255,110,170,.22),transparent 60%),linear-gradient(160deg,#2a0f22,#57182c 55%,#1c0716);
+color:#fff}
+.login-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;width:min(360px,92vw)}
+.card{width:100%;background:rgba(62,22,56,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+border:1px solid rgba(255,150,190,.45);border-radius:18px;padding:22px 20px;
+box-shadow:0 0 24px rgba(255,110,170,.25),0 12px 32px rgba(0,0,0,.35)}
+.card h2{margin:0 0 4px;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.card .sub{margin:0 0 14px;font-size:13px;color:rgba(255,220,235,.85)}
+input[type=email],input[type=password]{width:100%;font:inherit;padding:11px 12px;margin:6px 0;
+border:1px solid rgba(255,150,190,.4);border-radius:10px;background:rgba(28,7,22,.55);color:#fff;outline:none}
+input::placeholder{color:rgba(255,220,235,.6)}
+input:focus{border-color:#ff8fbe;box-shadow:0 0 0 3px rgba(255,110,170,.25)}
+button.pri{width:100%;margin-top:10px;padding:11px 14px;border:none;border-radius:999px;cursor:pointer;
+font:inherit;font-weight:700;color:#fff;background:linear-gradient(90deg,#e7549b,#c93a7d);
+box-shadow:0 4px 16px rgba(231,84,155,.45)}
+button.pri:active{transform:scale(.98)}
+.msg{font-size:13px;margin:8px 0 0;min-height:1.2em}.err{color:#ffb3c9}
+.brand{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.brand img{width:112px;height:auto;filter:drop-shadow(0 4px 14px rgba(255,110,170,.35))}
+.brand span{font-size:12px;color:rgba(255,220,235,.8)}
+.brand a{color:#ffabc9;text-decoration:none}
+</style></head>
+<body>
+<div class="login-wrap">
+<div class="card">
+<h2>小黑黑 AR Studio 管理員登入</h2>
+<p class="sub">私用工具，請登入後使用。</p>
+<input type="email" id="em" placeholder="電子郵件" autocomplete="username">
 <input type="password" id="pw" placeholder="密碼" autocomplete="current-password">
-<button class="pri" id="go" style="width:100%;margin-top:8px">登入</button>
+<button class="pri" id="go">登入</button>
 <div class="msg err" id="m"></div></div>
+<footer class="brand">
+<img src="logo.png" alt="小黑黑工具箱 SiuHakHak Toolbox">
+<span>小黑黑工具箱 SiuHakHak Toolbox · <a href="https://shh-tools.vercel.app/">shh-tools.vercel.app</a></span>
+</footer>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
@@ -16,7 +48,7 @@ sb.auth.getSession().then(({data})=>{if(data.session)location.replace('admin.htm
 async function login(){
   const m=document.getElementById('m');m.textContent='';
   const {error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});
-  if(error){m.textContent='登入失敗:電郵或密碼不正確';return;}
+  if(error){m.textContent='登入失敗：電子郵件或密碼不正確';return;}
   location.replace('admin.html');
 }
 go.onclick=login;pw.onkeydown=e=>{if(e.key==='Enter')login()};
