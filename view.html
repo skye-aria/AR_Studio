@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>3D / AR 模型</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>小黑黑 AR Studio｜3D / AR 模型</title>
 <link rel="stylesheet" href="style.css">
 <style>
 html,body{height:100%;overflow:hidden}body{padding:0}
@@ -13,7 +13,19 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;z-index:2;--poster-co
 #gesture{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;color:#fff;background:rgba(0,0,0,.45);padding:7px 16px;border-radius:999px;font-size:13px;white-space:nowrap;box-shadow:0 2px 10px #0004;opacity:1}
 #shot{position:fixed;inset:0;background:#000d;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;padding:16px}
 #shot img{max-width:92%;max-height:70%;border-radius:10px}
-</style></head><body>
+</style>
+<style id="xiaohei-theme">
+:root{--bg:#2a0f22;--card:rgba(62,22,56,.58);--bd:rgba(255,150,190,.45);--tx:#fff5f8;--mut:#f3c6d8;--ac:#ff6fa5;--acx:#ffffff}
+body{font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--tx);background:radial-gradient(900px 520px at 50% -10%,rgba(255,111,165,.28),transparent 60%),linear-gradient(180deg,#2a0f22 0%,#57182c 52%,#1c0716 100%)}
+.bar button{background:linear-gradient(135deg,#ff6fa5,#c2185b)!important;color:#fff!important;border:1px solid rgba(255,179,205,.8)!important;box-shadow:0 4px 16px rgba(194,24,91,.45)!important}
+.bar button.alt{background:rgba(62,22,56,.58)!important;color:var(--tx)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#msg,#gesture{background:rgba(46,14,36,.58)!important;border:1px solid var(--bd);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#sz{background:rgba(46,14,36,.58)!important;border:1px solid var(--bd);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#sz input[type=range]{accent-color:#ff6fa5!important}
+#asel{background:rgba(62,22,56,.72)!important;color:var(--tx)!important;border:1px solid var(--bd)!important}
+.xiaohei-logo{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:54px;height:auto;z-index:4;pointer-events:none;opacity:.94;filter:drop-shadow(0 2px 8px rgba(0,0,0,.45))}
+</style>
+</head><body>
 <video id="vid" playsinline muted autoplay></video>
 <div class="lay" id="lb" style="position:fixed;z-index:1"></div>
 <canvas id="wb" style="position:fixed;z-index:1"></canvas>
@@ -24,14 +36,14 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;z-index:2;--poster-co
 <canvas id="wf" style="position:fixed;z-index:4"></canvas>
 <select id="asel" style="display:none;position:fixed;top:calc(44px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;padding:8px 12px;border-radius:999px;border:0;background:var(--card);color:var(--tx);font:inherit;box-shadow:0 2px 10px #0004"></select>
 <div id="msg">載入模型中…</div>
-<div id="gesture">單指：旋轉　雙指：移動、縮放　雙擊：回中</div>
+<div id="gesture">單指：旋轉　雙指：移動、縮放　雙擊：回到中心</div>
 <div id="sz" style="display:flex;position:fixed;left:16px;right:16px;max-width:440px;margin:0 auto;bottom:calc(150px + env(safe-area-inset-bottom));z-index:5;align-items:center;gap:10px;background:#0008;color:#fff;border-radius:999px;padding:8px 16px"><span>大小</span><input type="range" id="zs" min="0" max="1000" step="1" value="814" style="flex:1;accent-color:#fff"><span id="zso" style="min-width:44px;text-align:right">85%</span></div>
 <div class="bar">
-  <button id="cam">鏡頭拍照模式</button>
+  <button id="cam">相機拍照模式</button>
   <button id="ar" class="alt">AR 地面擺放</button>
-  <button id="ar2" class="alt" style="display:none;font-size:12px;padding:8px 14px">開不到？試 Google AR</button>
+  <button id="ar2" class="alt" style="display:none;font-size:12px;padding:8px 14px">無法開啟？請試 Google AR</button>
   <button id="snap" style="display:none">📸 拍照</button>
-  <button id="stop" class="alt" style="display:none">關閉鏡頭</button>
+  <button id="stop" class="alt" style="display:none">關閉相機</button>
 </div>
 <div id="shot"><img id="img"><div>長按圖片可儲存到相簿</div>
   <div><a id="sv" download="ar-photo.jpg" style="color:#fff">下載圖片</a> ・ <button id="cl" class="alt">返回</button></div></div>
@@ -55,7 +67,7 @@ function positionGesture(){
 }
 addEventListener('resize',positionGesture);addEventListener('orientationchange',()=>setTimeout(positionGesture,100));requestAnimationFrame(positionGesture);
 let st={s:100,r:0,yw:0,rl:0,e:10,h:10,a:0,b:0,p:0,ah:0,mh:0,pv:85,wx:'none',wxd:100,wxs:100,ul:0},stream=null,modelH=0,homeTarget=null,frameR=0,curScale=0,scaleOverride=0;
-// 大小滑桿:數值 P% = 模型約佔畫面高度的百分比(5% 好細、85% 填滿大半、200% 超出畫面)。
+// 大小滑桿:數值 P% = 模型約佔畫面高度的百分比(5% 很小、85% 填滿大半、200% 超出畫面)。
 // 鏡頭距離 = frameR*85/P。滑桿用對數刻度(0..1000 -> 2%..200%),細尺寸時可慢慢微調。
 // 預覽預設 = 管理頁設定的 pv(舊模型無 pv 時 85%),拍照模式預設 30%(方便構圖),
 // 兩個模式各自記住上次數值;滑桿只改觀看距離,不改 AR 真實尺寸。
@@ -189,7 +201,7 @@ mv.addEventListener('ar-status',e=>{
   const s=e.detail&&e.detail.status,on=(s==='session-started'||s==='object-placed');
   arActive=on;
   FX.pause(on);WX.pause(on);$('lb').style.display=$('lf').style.display=on?'none':'';
-  if(s==='not-presenting'||s==='failed'){restoreAfterAR();if(s==='failed')$('msg').textContent='AR 未能開啟,請試「開不到？試 Google AR」'}
+  if(s==='not-presenting'||s==='failed'){restoreAfterAR();if(s==='failed')$('msg').textContent='AR 無法開啟，請試「無法開啟？請試 Google AR」'}
 });
 function restoreAfterAR(){
   arActive=false;
@@ -241,7 +253,7 @@ $('ar2').onclick=async()=>{
 };
 $('ar').onclick=async()=>{
   await prepAR();
-  try{await mv.activateAR()}catch(e){restoreAfterAR();$('msg').textContent='AR 未能開啟,請試「開不到？試 Google AR」';return}
+  try{await mv.activateAR()}catch(e){restoreAfterAR();$('msg').textContent='AR 無法開啟，請試「無法開啟？請試 Google AR」';return}
   $('msg').textContent='請慢慢移動手機掃描地面,出現圓點後點擊放置';setTimeout(()=>{$('msg').textContent=''},6000);
 };
 
@@ -255,7 +267,7 @@ $('cam').onclick=async()=>{
     $('cam').style.display=$('ar').style.display=$('ar2').style.display='none';$('snap').style.display=$('stop').style.display='inline-block';
     document.body.classList.add('cam');
     $('msg').textContent='用下方滑桿調整大小,拖動可旋轉,再按拍照';requestAnimationFrame(positionGesture);
-  }catch(e){$('msg').textContent='未能開啟鏡頭,請允許鏡頭權限(需用 https 開啟)'}
+  }catch(e){$('msg').textContent='無法開啟相機，請允許相機權限(需用 https 開啟)'}
 };
 function stopCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('vid').style.display='none';apply();
@@ -320,4 +332,5 @@ $('snap').onclick=async()=>{
   c.toBlob(bl=>{const u=URL.createObjectURL(bl);$('img').src=u;$('sv').href=u;$('shot').style.display='flex'},'image/jpeg',.92);
 };
 $('cl').onclick=()=>{$('shot').style.display='none'};
-</script></body></html>
+</script><img class="xiaohei-logo" src="logo.png" alt="小黑黑工具箱 SiuHakHak Toolbox">
+</body></html>
